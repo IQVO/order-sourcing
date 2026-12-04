@@ -64,6 +64,11 @@ type Decision struct {
 	// CarrierAssignmentID names the carrier of a merged release on a
 	// follower's fact (ADR 0015), "" otherwise: the shipment key of ADR 0018.
 	CarrierAssignmentID string
+	// PolicyVersion is the sourcing policy version the search read and
+	// EffectiveCostCents the estimate plus the cross-region surcharge (ADR
+	// 0014); nil when the fact omits them (ADR 0020).
+	PolicyVersion      *int
+	EffectiveCostCents *int64
 }
 
 // Projection is the WRITER port: Apply records the event id and projects the
@@ -93,6 +98,11 @@ type Reader interface {
 	// LastEventAt is the CloudEvents time of the newest event the projection
 	// applied (nil while it applied none): the basis of the freshness lag.
 	LastEventAt(ctx context.Context) (*time.Time, error)
+	// The regional steering reads (ADR 0020). Each answers for
+	// the half-open window r (see RegionalWindow), bucketed by UTC week or
+	// day; results are ordered by bucket then region and never nil.
+	RegionalMix(ctx context.Context, r Range, b Bucket) ([]RegionalMix, error)
+	RegionalCost(ctx context.Context, r Range, b Bucket) ([]RegionalCost, error)
 }
 
 // MixDay is what the store counts for one UTC day of release: the releases

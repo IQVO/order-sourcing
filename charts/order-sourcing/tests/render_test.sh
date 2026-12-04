@@ -380,6 +380,10 @@ fi
 [[ "$(env_value "$projector_dep" ANALYTICS_CONSUMER_GROUP)" == "order-sourcing-analytics" ]] || fail "the projector group must default to order-sourcing-analytics"
 [[ "$(env_value "$projector_dep" KAFKA_BROKERS)" == "kafka.example.invalid:9092" ]] || fail "the projector KAFKA_BROKERS must come from kafka.brokers"
 [[ "$(env_value "$reports_dep" HTTP_ADDR)" == ":8092" ]] || fail "the reports HTTP_ADDR must default to :8092"
+# ADR 0020: the regional targets are opt-in (empty = no target line) and pass through.
+[[ -z "$(env_value "$reports_dep" IN_REGION_TARGETS)" && -z "$(env_value "$reports_dep" IN_REGION_TARGET_DEFAULT_BPS)" ]] || fail "IN_REGION_TARGETS and IN_REGION_TARGET_DEFAULT_BPS must default to empty"
+targets_dep="$(render_one analytics-reports-deployment.yaml "${base[@]}" "${an[@]}" --set analytics.reports.inRegionTargets=south=7500 --set analytics.reports.inRegionTargetDefaultBps=6000)"
+[[ "$(env_value "$targets_dep" IN_REGION_TARGETS)" == "south=7500" && "$(env_value "$targets_dep" IN_REGION_TARGET_DEFAULT_BPS)" == "6000" ]] || fail "the regional targets must come from analytics.reports.inRegionTargets / inRegionTargetDefaultBps"
 [[ "$(env_value "$projector_dep" OTEL_SERVICE_NAME)" == "order-sourcing-projector" ]] || fail "the projector must export as <otel.serviceName>-projector"
 [[ "$(env_value "$reports_dep" OTEL_SERVICE_NAME)" == "order-sourcing-reports" ]] || fail "the reports must export as <otel.serviceName>-reports"
 [[ "$(env_value "$reports_dep" SERVICE_VERSION)" == "0.1.0" ]] || fail "the analytics SERVICE_VERSION must default to the image tag / appVersion"

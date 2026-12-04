@@ -338,6 +338,12 @@ analytics:
   reports:
     replicaCount: 1
     httpAddr: ":8092"                   # HTTP_ADDR
+    # IN_REGION_TARGETS (ADR 0020): in-region share target per destination region,
+    # `regionId=bps` pairs (basis points, 0..10000), comma separated, e.g.
+    # "south=7500,north=9000". Empty = no target line. A malformed value stops the pod.
+    inRegionTargets: ""
+    # IN_REGION_TARGET_DEFAULT_BPS: target of the regions not listed and of the network row.
+    inRegionTargetDefaultBps: ""
     service:
       type: ClusterIP
       port: 80

@@ -474,6 +474,55 @@ paths:
           $ref: '#/components/responses/InvalidReportRange'
         '500':
           $ref: '#/components/responses/InternalError'
+  /reports/regional-steering:
+    servers:
+      - url: http://localhost:8092
+    get:
+      tags: [reports]
+      operationId: getRegionalSteeringReport
+      x-pagination-exempt: report
+      summary: In-region share against target and cost per unit, per region
+      description: >-
+        One row per bucket and destination region, plus one network row per
+        bucket (destinationRegionId null). A bucket is an ISO week (Monday
+        00:00 UTC) or a UTC day, over the decidedAt of the decisions; a
+        partial week at the edges of the range is returned whole. The
+        in-region share is inRegionReleases / (inRegionReleases +
+        crossRegionReleases) over every release; targetShare comes from the
+        reports process setting IN_REGION_TARGETS and IN_REGION_TARGET_DEFAULT_BPS
+        (null when none is set) and gapPoints is target minus share in
+        percentage points. Cost is over the LAST decision of each assignment
+        with a complete estimate (as cost-to-serve);
+        inRegionPremiumCentsPerUnit is in-region minus cross-region cost per
+        unit (negative when in-region is cheaper; null unless both exist).
+        policyVersions lists the sourcing policy versions the decisions of the
+        row read, so the effect of a PUT /sourcing-policy can be sliced.
+        Selection bias: at surcharge 0 the cross-region winners are the cheap
+        ones, so a premium measured before a change understates the cost of
+        forcing in-region for the rest. A decision whose destination region is unknown
+        counts in the network row only.
+      parameters:
+        - $ref: '#/components/parameters/ReportFrom'
+        - $ref: '#/components/parameters/ReportTo'
+        - name: bucket
+          in: query
+          required: false
+          description: The time bucket of a row. Default week.
+          schema:
+            type: string
+            enum: [week, day]
+            default: week
+      responses:
+        '200':
+          description: The report for the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegionalSteeringReport'
+        '400':
+          $ref: '#/components/responses/InvalidReportRange'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /reports/freshness:
     servers:
       - url: http://localhost:8092
@@ -510,7 +559,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     InvalidReportRange:
-      description: invalid-report-range. from or to is not a date (YYYY-MM-DD), from is after to, or the range exceeds 366 days.
+      description: invalid-report-range. from or to is not a date (YYYY-MM-DD), from is after to, the range exceeds 366 days, or bucket is not week or day.
       content:
         application/problem+json:
           schema:
@@ -752,6 +801,92 @@ components:
           minimum: 0
           nullable: true
           description: 90th-percentile estimatedCostCents per group over the complete last decisions; null without one.
+    RegionalSteeringReport:
+      type: object
+      required: [from, to, bucket, rows]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        bucket:
+          type: string
+          enum: [week, day]
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegionalSteeringRow'
+    RegionalSteeringRow:
+      type: object
+      required: [bucket, destinationRegionId, releases, inRegionReleases, crossRegionReleases, unknownRegionReleases, inRegionShare, targetShare, gapPoints, costPerUnitCents, inRegionCostPerUnitCents, crossRegionCostPerUnitCents, inRegionPremiumCentsPerUnit, policyVersions]
+      properties:
+        bucket:
+          type: string
+          format: date
+          description: First UTC day of the bucket.
+        destinationRegionId:
+          type: string
+          nullable: true
+          description: The destination region; null on the network row.
+        releases:
+          type: integer
+          minimum: 0
+          description: Decisions (releases) of the row.
+        inRegionReleases:
+          type: integer
+          minimum: 0
+          description: Releases with a node in the destination's region.
+        crossRegionReleases:
+          type: integer
+          minimum: 0
+          description: Releases with a node in another region.
+        unknownRegionReleases:
+          type: integer
+          minimum: 0
+          description: Releases whose node or destination region is unknown.
+        inRegionShare:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: inRegionReleases / (inRegionReleases + crossRegionReleases); null without a known-region release.
+        targetShare:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: The configured target share (IN_REGION_TARGETS, else IN_REGION_TARGET_DEFAULT_BPS); null when none.
+        gapPoints:
+          type: number
+          nullable: true
+          description: targetShare minus inRegionShare in percentage points; null when either is null.
+        costPerUnitCents:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Sum of estimatedCostCents / sum of units over the complete last decisions; null when undefined.
+        inRegionCostPerUnitCents:
+          type: number
+          minimum: 0
+          nullable: true
+          description: The same over the in-region last decisions; null without one.
+        crossRegionCostPerUnitCents:
+          type: number
+          minimum: 0
+          nullable: true
+          description: The same over the cross-region last decisions; null without one.
+        inRegionPremiumCentsPerUnit:
+          type: number
+          nullable: true
+          description: inRegionCostPerUnitCents minus crossRegionCostPerUnitCents; negative when in-region is cheaper; null unless both exist.
+        policyVersions:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: The distinct sourcing policy versions read by the decisions of the row, ascending.
     ReportFreshness:
       type: object
       required: [asOf, lagSeconds]
