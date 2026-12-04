@@ -1,8 +1,8 @@
 // Command os-reports is the read-only HTTP reader of the order-sourcing
 // analytics read side
 // (docs/adr/0013-analytics-read-side-and-the-sourcing-decision-fact.md): GET
-// /reports/sourcing-mix, /reports/order-splits, /reports/cost-to-serve and
-// /reports/freshness, plus /healthz and /readyz, answered from the ANALYTICAL database only
+// /reports/sourcing-mix, /reports/order-splits, /reports/cost-to-serve,
+// /reports/regional-steering and /reports/freshness, plus /healthz and /readyz, answered from the ANALYTICAL database only
 // through a read-only pool. It writes nothing, never opens the OLTP database or
 // Kafka and calls no sibling. No auth: access control is the in-cluster
 // boundary (fleet rule).
@@ -12,6 +12,8 @@
 //	ANALYTICS_READER_DATABASE_URL  DSN of a read-only role on the analytical database
 //	ANALYTICS_DATABASE_URL         fallback for single-role local runs (one of the two is REQUIRED)
 //	HTTP_ADDR                      listen address (default :8092)
+//	IN_REGION_TARGETS              in-region share targets, region=bps pairs, comma separated (default empty: no target line; malformed refuses start)
+//	IN_REGION_TARGET_DEFAULT_BPS   in-region share target of the regions not listed and of the network row (default empty)
 //	LOG_LEVEL                      debug|info|warn|error (default info)
 //	OTEL_SERVICE_NAME              service.name (default order-sourcing-reports)
 //	OTEL_EXPORTER_OTLP_ENDPOINT    Collector OTLP/gRPC endpoint (default telemetry.DefaultEndpoint); export never blocks
@@ -33,6 +35,7 @@ import (
 	"github.com/claudioed/order-sourcing/internal/adapters/inbound/reportshttp"
 	"github.com/claudioed/order-sourcing/internal/adapters/outbound/analyticsstore"
 	"github.com/claudioed/order-sourcing/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/order-sourcing/internal/analytics/report"
 	"github.com/claudioed/order-sourcing/internal/bootretry"
 )
 
@@ -46,6 +49,9 @@ var errMissingAnalyticsURL = errors.New("ANALYTICS_READER_DATABASE_URL (or ANALY
 type config struct {
 	analyticsURL string
 	httpAddr     string
+	// targets are the in-region share targets of /reports/regional-steering
+	// (ADR 0020); empty draws no target line.
+	targets report.Targets
 }
 
 func orDefault(v, fallback string) string {
@@ -65,6 +71,11 @@ func loadConfig(env func(string) string) (config, error) {
 	if c.analyticsURL == "" {
 		return config{}, errMissingAnalyticsURL
 	}
+	targets, err := report.ParseTargets(env("IN_REGION_TARGETS"), env("IN_REGION_TARGET_DEFAULT_BPS"))
+	if err != nil {
+		return config{}, err
+	}
+	c.targets = targets
 	return c, nil
 }
 
@@ -103,7 +114,7 @@ func run(ctx context.Context, env func(string) string) error {
 		return err
 	}
 	reader := analyticsstore.NewReader(pool)
-	server := &reportshttp.Server{Reader: reader, Ping: reader}
+	server := &reportshttp.Server{Reader: reader, Ping: reader, Targets: cfg.targets}
 	srv := &http.Server{Addr: cfg.httpAddr, Handler: reportshttp.NewRouter(server, logger, serviceName), ReadHeaderTimeout: 5 * time.Second}
 	logger.Info("os-reports starting", "version", env("SERVICE_VERSION"), "environment", env("ENVIRONMENT"), "addr", cfg.httpAddr)
 	return serveUntilDone(ctx, logger, srv, server)

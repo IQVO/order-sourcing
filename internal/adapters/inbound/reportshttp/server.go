@@ -1,6 +1,6 @@
 // Package reportshttp is the read-only REST inbound adapter of the analytics
 // read side (ADR 0013): GET /reports/sourcing-mix, /reports/order-splits,
-// /reports/cost-to-serve and /reports/freshness over a report.Reader, plus
+// /reports/cost-to-serve, /reports/regional-steering and /reports/freshness over a report.Reader, plus
 // /healthz and /readyz. It is served by cmd/os-reports, never by cmd/api. Every error is an RFC 9457
 // problem; there is no auth (fleet decision 2026-09-11) and no write route.
 package reportshttp
@@ -37,6 +37,9 @@ type Pinger interface {
 // Server holds the reader the report handlers call.
 type Server struct {
 	Reader report.Reader
+	// Targets are the in-region share targets of the regional steering report
+	// (ADR 0020); the zero value draws no target line.
+	Targets report.Targets
 	// Ping checks the analytical database for /readyz; nil means always ready.
 	Ping Pinger
 	// Now is the clock of the default range and the freshness lag
@@ -79,6 +82,7 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 	r.Get("/reports/sourcing-mix", s.handleSourcingMix)
 	r.Get("/reports/order-splits", s.handleOrderSplits)
 	r.Get("/reports/cost-to-serve", s.handleCostToServe)
+	r.Get("/reports/regional-steering", s.handleRegionalSteering)
 	r.Get("/reports/freshness", s.handleFreshness)
 	return r
 }

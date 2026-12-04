@@ -27,6 +27,10 @@ type fakeReader struct {
 	last   *time.Time
 	err    error
 	asked  report.Range
+	// regional answers the regional steering methods; askedWin and askedBucket record the call.
+	regional    report.RegionalFacts
+	askedWin    report.Range
+	askedBucket report.Bucket
 }
 
 func (f *fakeReader) SourcingMix(_ context.Context, r report.Range) ([]report.MixDay, error) {

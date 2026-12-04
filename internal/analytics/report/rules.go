@@ -76,6 +76,8 @@ func (d Decision) missing() string {
 		required{"candidateCount >= 1", d.CandidateCount >= 1},
 		required{"estimatedCostCents exactly when costComplete", d.CostComplete == (d.EstimatedCostCents != nil)},
 		required{"estimatedCostCents >= 0", d.EstimatedCostCents == nil || *d.EstimatedCostCents >= 0},
+		required{"policyVersion >= 1 when present", d.PolicyVersion == nil || *d.PolicyVersion >= 1},
+		required{"effectiveCostCents >= 0 when present", d.EffectiveCostCents == nil || *d.EffectiveCostCents >= 0},
 	)
 }
 
