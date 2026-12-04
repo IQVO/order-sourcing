@@ -84,6 +84,12 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "doc",
+          id: "api-reference/rest/get-regional-steering-report",
+          label: "In-region share against target and cost per unit, per region",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
           id: "api-reference/rest/get-report-freshness",
           label: "How far the analytics projection is behind",
           className: "api-method get",
