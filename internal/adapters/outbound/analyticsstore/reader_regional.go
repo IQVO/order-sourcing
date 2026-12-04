@@ -8,7 +8,7 @@ import (
 	"github.com/claudioed/order-sourcing/internal/analytics/report"
 )
 
-// The regional steering reads (ADR 0020). SQL only counts and sums:
+// The regional steering reads (ADR 0020, ADR 0021). SQL only counts and sums:
 // the bucket is date_trunc of the UTC business instant ('week' is the ISO week,
 // Monday first), every share and rule lives in internal/analytics/report.
 // $1 from, $2 to, $3 the bucket name.
@@ -62,6 +62,62 @@ func (r *Reader) RegionalCost(ctx context.Context, rg report.Range, b report.Buc
 		var units int64
 		err := rows.Scan(&c.Bucket, &c.Region, &c.InRegion, &c.CostCents, &units)
 		c.Bucket, c.Units = c.Bucket.UTC(), int(units)
+		return c, err
+	}, rg.From, rg.To, string(b))
+}
+
+// regionalOrdersSQL: an order is sourced when every queued group has a
+// decision; it is single-node when the LAST decisions of its assignments name
+// one distinct node (a follower carries its carrier's node). It lands in the
+// bucket and region of its first decision (ADR 0021).
+const regionalOrdersSQL = `
+	WITH last AS (
+		SELECT DISTINCT ON (assignment_id) assignment_id, order_id, node_id
+		FROM sourcing_decisions
+		ORDER BY assignment_id, release_no DESC
+	), decided AS (
+		SELECT order_id, count(*) AS assignments, count(DISTINCT node_id) AS nodes FROM last GROUP BY order_id
+	), queued AS (
+		SELECT order_id, count(DISTINCT assignment_id) AS groups FROM queued_groups GROUP BY order_id
+	), first_decision AS (
+		SELECT DISTINCT ON (order_id) order_id, decided_at, destination_region_id
+		FROM sourcing_decisions
+		ORDER BY order_id, decided_at, assignment_id, release_no
+	)
+	SELECT date_trunc($3::text, f.decided_at AT TIME ZONE 'UTC'), COALESCE(f.destination_region_id, ''),
+	       count(*), count(*) FILTER (WHERE d.nodes = 1)
+	FROM decided d
+	JOIN first_decision f USING (order_id)
+	LEFT JOIN queued q USING (order_id)
+	WHERE d.assignments >= COALESCE(q.groups, 0) AND f.decided_at >= $1 AND f.decided_at < $2
+	GROUP BY 1, 2
+	ORDER BY 1, 2`
+
+// RegionalOrders implements report.Reader.
+func (r *Reader) RegionalOrders(ctx context.Context, rg report.Range, b report.Bucket) ([]report.RegionalOrders, error) {
+	return collect(ctx, r.pool, regionalOrdersSQL, func(rows pgx.Rows) (report.RegionalOrders, error) {
+		var o report.RegionalOrders
+		err := rows.Scan(&o.Bucket, &o.Region, &o.Sourced, &o.SingleNode)
+		o.Bucket = o.Bucket.UTC()
+		return o, err
+	}, rg.From, rg.To, string(b))
+}
+
+// unsourceableOrdersSQL counts the distinct orders with an unsourceable
+// declaration per bucket of the declaration.
+const unsourceableOrdersSQL = `
+	SELECT date_trunc($3::text, declared_at AT TIME ZONE 'UTC'), count(DISTINCT order_id)
+	FROM unsourceable_declarations
+	WHERE declared_at >= $1 AND declared_at < $2
+	GROUP BY 1
+	ORDER BY 1`
+
+// UnsourceableOrders implements report.Reader.
+func (r *Reader) UnsourceableOrders(ctx context.Context, rg report.Range, b report.Bucket) ([]report.BucketCount, error) {
+	return collect(ctx, r.pool, unsourceableOrdersSQL, func(rows pgx.Rows) (report.BucketCount, error) {
+		var c report.BucketCount
+		err := rows.Scan(&c.Bucket, &c.N)
+		c.Bucket = c.Bucket.UTC()
 		return c, err
 	}, rg.From, rg.To, string(b))
 }

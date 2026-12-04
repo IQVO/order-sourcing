@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-04). Amends ADR 0013 section 3 (the report list) with one route and
+Accepted (2026-12-04). Amends ADR 0013 section 3 (the report list) with one route and
 refers to ADR 0014 without changing it: the `SourcingPolicy` document, `PUT /sourcing-policy`,
 the search and the ranking are untouched. Additive: no integration payload, no AsyncAPI
 document, no OLTP table, no existing report field. One analytical migration

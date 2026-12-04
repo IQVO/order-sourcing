@@ -85,7 +85,7 @@ const sidebar: SidebarsConfig = {
         {
           type: "doc",
           id: "api-reference/rest/get-regional-steering-report",
-          label: "In-region share against target and cost per unit, per region",
+          label: "Regional steering and the weekly KPI baseline, per region",
           className: "api-method get",
         },
         {
