@@ -118,3 +118,98 @@ func outcomeOf(inRegion *bool) int {
 	}
 	return 2
 }
+
+// orderFacts is what the twin knows of one order.
+type orderFacts struct {
+	first    memDecision
+	hasFirst bool
+	nodes    map[string]bool
+	decided  int
+	queued   int
+}
+
+// firstBefore is the SQL order: instant, assignment id, release number.
+func firstBefore(a, b memDecision) bool {
+	switch {
+	case !a.at.Equal(b.at):
+		return a.at.Before(b.at)
+	case a.assignment != b.assignment:
+		return a.assignment < b.assignment
+	}
+	return a.ReleaseNo < b.ReleaseNo
+}
+
+func (m *MemoryStore) orderFacts() map[string]*orderFacts {
+	orders := map[string]*orderFacts{}
+	of := func(id string) *orderFacts {
+		if orders[id] == nil {
+			orders[id] = &orderFacts{nodes: map[string]bool{}}
+		}
+		return orders[id]
+	}
+	for _, d := range m.decisions {
+		o := of(d.order)
+		if !o.hasFirst || firstBefore(d, o.first) {
+			o.first, o.hasFirst = d, true
+		}
+	}
+	for _, d := range m.lastDecisions() {
+		o := of(d.order)
+		o.decided++
+		o.nodes[d.NodeID] = true
+	}
+	for _, q := range m.queued {
+		of(q.order).queued++
+	}
+	return orders
+}
+
+// RegionalOrders implements report.Reader.
+func (m *MemoryStore) RegionalOrders(_ context.Context, r report.Range, b report.Bucket) ([]report.RegionalOrders, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rows := map[bucketRegion]*report.RegionalOrders{}
+	for _, o := range m.orderFacts() {
+		if !o.hasFirst || !inRange(r, o.first.at) || !report.OrderComplete(o.decided, o.queued) {
+			continue
+		}
+		k := bucketRegion{b.Start(o.first.at), o.first.DestinationRegionID}
+		row := rows[k]
+		if row == nil {
+			row = &report.RegionalOrders{Bucket: k.bucket, Region: k.region}
+			rows[k] = row
+		}
+		row.Sourced++
+		if report.IsSingleNode(len(o.nodes)) {
+			row.SingleNode++
+		}
+	}
+	out := make([]report.RegionalOrders, 0, len(rows))
+	for _, k := range sortedKeys(rows) {
+		out = append(out, *rows[k])
+	}
+	return out, nil
+}
+
+// UnsourceableOrders implements report.Reader.
+func (m *MemoryStore) UnsourceableOrders(_ context.Context, r report.Range, b report.Bucket) ([]report.BucketCount, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	orders := map[time.Time]map[string]bool{}
+	for _, u := range m.unsourceable {
+		if !inRange(r, u.at) {
+			continue
+		}
+		start := b.Start(u.at)
+		if orders[start] == nil {
+			orders[start] = map[string]bool{}
+		}
+		orders[start][u.order] = true
+	}
+	out := make([]report.BucketCount, 0, len(orders))
+	for start, set := range orders {
+		out = append(out, report.BucketCount{Bucket: start, N: len(set)})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Bucket.Before(out[j].Bucket) })
+	return out, nil
+}

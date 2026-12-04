@@ -19,7 +19,7 @@ type MemoryStore struct {
 	processed    map[string]time.Time
 	queued       map[string]memQueued
 	decisions    map[decisionKey]memDecision
-	unsourceable []time.Time
+	unsourceable []memUnsourceable
 	// Fail, when set, is returned by the next Apply (and cleared), to drive
 	// the consumer's transient and rejection paths.
 	Fail error
@@ -29,6 +29,11 @@ type memQueued struct {
 	order   string
 	groupNo int
 	at      time.Time
+}
+
+type memUnsourceable struct {
+	order string
+	at    time.Time
 }
 
 type decisionKey struct {
@@ -79,7 +84,7 @@ func (m *MemoryStore) Apply(_ context.Context, e report.Event) (bool, error) {
 	case report.KindFulfillmentDecided:
 		m.decisions[decisionKey{e.AssignmentID, e.Decision.ReleaseNo}] = memDecision{Decision: e.Decision, assignment: e.AssignmentID, order: e.OrderID, at: e.OccurredAt.UTC()}
 	default: // Validate admitted only the three kinds
-		m.unsourceable = append(m.unsourceable, e.OccurredAt.UTC())
+		m.unsourceable = append(m.unsourceable, memUnsourceable{order: e.OrderID, at: e.OccurredAt.UTC()})
 	}
 	return true, nil
 }

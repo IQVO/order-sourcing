@@ -481,7 +481,7 @@ paths:
       tags: [reports]
       operationId: getRegionalSteeringReport
       x-pagination-exempt: report
-      summary: In-region share against target and cost per unit, per region
+      summary: Regional steering and the weekly KPI baseline, per region
       description: >-
         One row per bucket and destination region, plus one network row per
         bucket (destinationRegionId null). A bucket is an ISO week (Monday
@@ -499,7 +499,16 @@ paths:
         row read, so the effect of a PUT /sourcing-policy can be sliced.
         Selection bias: at surcharge 0 the cross-region winners are the cheap
         ones, so a premium measured before a change understates the cost of
-        forcing in-region for the rest. A decision whose destination region is unknown
+        forcing in-region for the rest. The KPI baseline (ADR 0021):
+        ordersSourced counts the orders whose every group has a decision,
+        on the bucket and region of the order's first decision;
+        singleNodeOrders those released whole from one node (last decision of
+        each assignment); unsourceableOrders the orders declared unsourceable
+        (network row only; null on a region row, a declaration has no region);
+        trailing4wCostPerUnitCents is the same region's cost per unit over the 4
+        buckets before this one (null unless each has a complete estimate);
+        fastNodeHitRate is always null until the fast-node assortment
+        prerequisites exist. A decision whose destination region is unknown
         counts in the network row only.
       parameters:
         - $ref: '#/components/parameters/ReportFrom'
@@ -820,7 +829,7 @@ components:
             $ref: '#/components/schemas/RegionalSteeringRow'
     RegionalSteeringRow:
       type: object
-      required: [bucket, destinationRegionId, releases, inRegionReleases, crossRegionReleases, unknownRegionReleases, inRegionShare, targetShare, gapPoints, costPerUnitCents, inRegionCostPerUnitCents, crossRegionCostPerUnitCents, inRegionPremiumCentsPerUnit, policyVersions]
+      required: [bucket, destinationRegionId, releases, inRegionReleases, crossRegionReleases, unknownRegionReleases, inRegionShare, targetShare, gapPoints, costPerUnitCents, inRegionCostPerUnitCents, crossRegionCostPerUnitCents, inRegionPremiumCentsPerUnit, policyVersions, ordersSourced, singleNodeOrders, singleNodeOrderShare, unsourceableOrders, trailing4wCostPerUnitCents, costVsTrailingPercent, fastNodeHitRate]
       properties:
         bucket:
           type: string
@@ -887,6 +896,38 @@ components:
             type: integer
             minimum: 1
           description: The distinct sourcing policy versions read by the decisions of the row, ascending.
+        ordersSourced:
+          type: integer
+          minimum: 0
+          description: Orders whose every group has a decision, on the bucket and region of the order's first decision.
+        singleNodeOrders:
+          type: integer
+          minimum: 0
+          description: Of ordersSourced, those whose last decisions name exactly one node.
+        singleNodeOrderShare:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: singleNodeOrders / ordersSourced; null when ordersSourced is 0.
+        unsourceableOrders:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Orders declared unsourceable in the bucket; network row only, null on a region row.
+        trailing4wCostPerUnitCents:
+          type: number
+          minimum: 0
+          nullable: true
+          description: The same region's cost per unit over the 4 buckets before this one; null unless each of them has a complete estimate.
+        costVsTrailingPercent:
+          type: number
+          nullable: true
+          description: (costPerUnitCents - trailing4wCostPerUnitCents) / trailing4wCostPerUnitCents in percent; null unless both exist.
+        fastNodeHitRate:
+          type: number
+          nullable: true
+          description: Always null until the fast-node assortment prerequisites exist (ADR 0021).
     ReportFreshness:
       type: object
       required: [asOf, lagSeconds]

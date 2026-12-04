@@ -98,11 +98,13 @@ type Reader interface {
 	// LastEventAt is the CloudEvents time of the newest event the projection
 	// applied (nil while it applied none): the basis of the freshness lag.
 	LastEventAt(ctx context.Context) (*time.Time, error)
-	// The regional steering reads (ADR 0020). Each answers for
+	// The four regional steering reads (ADR 0020, ADR 0021). Each answers for
 	// the half-open window r (see RegionalWindow), bucketed by UTC week or
 	// day; results are ordered by bucket then region and never nil.
 	RegionalMix(ctx context.Context, r Range, b Bucket) ([]RegionalMix, error)
 	RegionalCost(ctx context.Context, r Range, b Bucket) ([]RegionalCost, error)
+	RegionalOrders(ctx context.Context, r Range, b Bucket) ([]RegionalOrders, error)
+	UnsourceableOrders(ctx context.Context, r Range, b Bucket) ([]BucketCount, error)
 }
 
 // MixDay is what the store counts for one UTC day of release: the releases

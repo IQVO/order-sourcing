@@ -7,9 +7,9 @@ import (
 	"github.com/claudioed/order-sourcing/internal/analytics/report"
 )
 
-// GET /reports/regional-steering (ADR 0020): per bucket and
+// GET /reports/regional-steering (ADR 0020, ADR 0021): per bucket and
 // destination region the in-region share against its target, the cost per
-// unit, and the in-region premium, plus one
+// unit, the in-region premium and the single-node order share, plus one
 // network row per bucket (destinationRegionId null).
 
 type regionalRowBody struct {
@@ -27,6 +27,13 @@ type regionalRowBody struct {
 	CrossRegionCostPerUnit *float64 `json:"crossRegionCostPerUnitCents"`
 	InRegionPremium        *float64 `json:"inRegionPremiumCentsPerUnit"`
 	PolicyVersions         []int    `json:"policyVersions"`
+	OrdersSourced          int      `json:"ordersSourced"`
+	SingleNodeOrders       int      `json:"singleNodeOrders"`
+	SingleNodeOrderShare   *float64 `json:"singleNodeOrderShare"`
+	UnsourceableOrders     *int     `json:"unsourceableOrders"`
+	Trailing4wCostPerUnit  *float64 `json:"trailing4wCostPerUnitCents"`
+	CostVsTrailingPercent  *float64 `json:"costVsTrailingPercent"`
+	FastNodeHitRate        *float64 `json:"fastNodeHitRate"`
 }
 
 type regionalReportBody struct {
@@ -49,6 +56,9 @@ func regionalBody(rg report.Range, b report.Bucket, rows []report.RegionalRow) r
 			InRegionShare: r.InRegionShare, TargetShare: r.TargetShare, GapPoints: r.GapPoints,
 			CostPerUnitCents: r.CostPerUnit, InRegionCostPerUnit: r.InRegionCostPerUnit, CrossRegionCostPerUnit: r.CrossRegionCostPerUnit,
 			InRegionPremium: r.InRegionPremium, PolicyVersions: r.PolicyVersions,
+			OrdersSourced: r.OrdersSourced, SingleNodeOrders: r.SingleNodeOrders, SingleNodeOrderShare: r.SingleNodeShare,
+			UnsourceableOrders: r.UnsourceableOrders, Trailing4wCostPerUnit: r.TrailingCostPerUnit,
+			CostVsTrailingPercent: r.CostVsTrailingPercent, FastNodeHitRate: report.FastNodeHitRate(r),
 		})
 	}
 	return out
@@ -61,7 +71,13 @@ func (s *Server) regionalFacts(ctx context.Context, win report.Range, b report.B
 	if f.Mix, err = s.Reader.RegionalMix(ctx, win, b); err != nil {
 		return f, err
 	}
-	f.Cost, err = s.Reader.RegionalCost(ctx, win, b)
+	if f.Cost, err = s.Reader.RegionalCost(ctx, win, b); err != nil {
+		return f, err
+	}
+	if f.Orders, err = s.Reader.RegionalOrders(ctx, win, b); err != nil {
+		return f, err
+	}
+	f.Unsourceable, err = s.Reader.UnsourceableOrders(ctx, win, b)
 	return f, err
 }
 

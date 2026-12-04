@@ -30,6 +30,14 @@ type RegionalRow struct {
 	// when in-region is the cheaper.
 	InRegionPremium *float64
 	PolicyVersions  []int
+
+	OrdersSourced    int
+	SingleNodeOrders int
+	SingleNodeShare  *float64
+	// UnsourceableOrders is nil on a region row: a declaration has no region.
+	UnsourceableOrders    *int
+	TrailingCostPerUnit   *float64
+	CostVsTrailingPercent *float64
 }
 
 type rowKey struct {
@@ -46,6 +54,9 @@ type acc struct {
 	crossCents         int64
 	units, inUnits     int
 	crossUnits         int
+	sourced, single    int
+	unsourceable       int
+	hasUnsourceable    bool
 }
 
 type accs map[rowKey]*acc
@@ -97,8 +108,23 @@ func (m accs) addCost(f RegionalCost) {
 	}
 }
 
+func (m accs) addOrders(f RegionalOrders) {
+	for _, k := range keys(f.Bucket, f.Region) {
+		a := m.at(k)
+		a.sourced += f.Sourced
+		a.single += f.SingleNode
+	}
+}
+
+func (m accs) addUnsourceable(f BucketCount) {
+	a := m.at(rowKey{bucket: f.Bucket, network: true})
+	a.unsourceable += f.N
+	a.hasUnsourceable = true
+}
+
 // Regional assembles the rows of the report from the store's counts over
-// RegionalWindow(rg, b). Rows are ordered by bucket,
+// RegionalWindow(rg, b): only buckets that start inside rg are returned, the
+// buckets before feed the trailing cost baseline. Rows are ordered by bucket,
 // the network row first, then the regions by name.
 func Regional(f RegionalFacts, rg Range, b Bucket, t Targets) []RegionalRow {
 	m := accs{}
@@ -108,13 +134,19 @@ func Regional(f RegionalFacts, rg Range, b Bucket, t Targets) []RegionalRow {
 	for _, x := range f.Cost {
 		m.addCost(x)
 	}
+	for _, x := range f.Orders {
+		m.addOrders(x)
+	}
+	for _, x := range f.Unsourceable {
+		m.addUnsourceable(x)
+	}
 	first := b.Start(rg.From)
 	out := []RegionalRow{}
 	for k, a := range m {
 		if k.bucket.Before(first) || !k.bucket.Before(rg.To) {
 			continue
 		}
-		out = append(out, row(k, a, t))
+		out = append(out, m.row(k, a, b, t))
 	}
 	sort.Slice(out, func(i, j int) bool { return rowLess(out[i], out[j]) })
 	return out
@@ -130,22 +162,47 @@ func rowLess(a, b RegionalRow) bool {
 	return a.Region < b.Region
 }
 
-func row(k rowKey, a *acc, t Targets) RegionalRow {
+func (m accs) row(k rowKey, a *acc, b Bucket, t Targets) RegionalRow {
 	r := RegionalRow{
 		Bucket: k.bucket, Region: k.region, Network: k.network,
 		Releases: a.mix.Releases, InRegionReleases: a.mix.InRegion, CrossRegionReleases: a.mix.OutOfRegion, UnknownRegionReleases: a.mix.UnknownRegion,
 		InRegionShare:       Share(a.mix.InRegion, a.mix.InRegion+a.mix.OutOfRegion),
 		CostPerUnit:         CostPerUnit(a.costCents, a.units),
 		InRegionCostPerUnit: CostPerUnit(a.inCents, a.inUnits), CrossRegionCostPerUnit: CostPerUnit(a.crossCents, a.crossUnits),
+		OrdersSourced: a.sourced, SingleNodeOrders: a.single, SingleNodeShare: Share(a.single, a.sourced),
 		PolicyVersions: sortedVersions(a.versions),
 	}
 	r.TargetShare = t.ForRegion(k.region)
 	if k.network {
 		r.TargetShare = t.ForNetwork()
+		if a.hasUnsourceable {
+			n := a.unsourceable
+			r.UnsourceableOrders = &n
+		}
 	}
 	r.GapPoints = gapPoints(r.TargetShare, r.InRegionShare)
 	r.InRegionPremium = diff(r.InRegionCostPerUnit, r.CrossRegionCostPerUnit)
+	r.TrailingCostPerUnit = m.trailing(k, b)
+	r.CostVsTrailingPercent = percentOver(r.CostPerUnit, r.TrailingCostPerUnit)
 	return r
+}
+
+// trailing is the cost per unit over the TrailingBuckets before k's bucket for
+// the same region (or the network); nil unless every one of them has units.
+func (m accs) trailing(k rowKey, b Bucket) *float64 {
+	var cents int64
+	var units int
+	for i := 1; i <= TrailingBuckets(); i++ {
+		p := k
+		p.bucket = b.Add(k.bucket, -i)
+		a := m[p]
+		if a == nil || a.units <= 0 {
+			return nil
+		}
+		cents += a.costCents
+		units += a.units
+	}
+	return CostPerUnit(cents, units)
 }
 
 func gapPoints(target, share *float64) *float64 {
@@ -163,6 +220,16 @@ func diff(a, b *float64) *float64 {
 	}
 	v := *a - *b
 	return &v
+}
+
+// percentOver is (v - base) / base as a percentage; nil unless both exist and
+// base is not 0.
+func percentOver(v, base *float64) *float64 {
+	if v == nil || base == nil || *base == 0 {
+		return nil
+	}
+	p := (*v - *base) / *base * 100
+	return &p
 }
 
 func sortedVersions(set map[int]bool) []int {

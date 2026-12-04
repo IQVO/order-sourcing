@@ -56,14 +56,14 @@ func TestBucketAdd(t *testing.T) {
 	}
 }
 
-func TestRegionalWindowIsWholeBuckets(t *testing.T) {
+func TestRegionalWindowAddsTheTrailingBucketsAndWholeEdgeWeeks(t *testing.T) {
 	rg := Range{From: mon.Add(2 * 24 * time.Hour), To: mon.Add(10 * 24 * time.Hour)} // Wed .. Tue (to exclusive Wed)
 	w := RegionalWindow(rg, BucketWeek)
-	if !w.From.Equal(mon) || !w.To.Equal(mon.Add(2*wk)) {
+	if !w.From.Equal(mon.Add(-4*wk)) || !w.To.Equal(mon.Add(2*wk)) {
 		t.Fatalf("window = %v..%v", w.From, w.To)
 	}
 	d := RegionalWindow(rg, BucketDay)
-	if !d.From.Equal(rg.From) || !d.To.Equal(rg.To) {
+	if !d.From.Equal(rg.From.Add(-4*24*time.Hour)) || !d.To.Equal(rg.To) {
 		t.Fatalf("day window = %v..%v", d.From, d.To)
 	}
 }

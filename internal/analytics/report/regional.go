@@ -34,6 +34,9 @@ func ParseBucket(raw string) (Bucket, error) {
 	return "", fmt.Errorf("%w: %q", ErrInvalidBucket, raw)
 }
 
+// TrailingBuckets is how many buckets before one make its cost baseline.
+func TrailingBuckets() int { return 4 }
+
 // Start is the first instant (UTC) of the bucket holding t.
 func (b Bucket) Start(t time.Time) time.Time {
 	d := t.UTC().Truncate(day())
@@ -53,10 +56,13 @@ func (b Bucket) Add(start time.Time, n int) time.Time {
 }
 
 // RegionalWindow is the instant range the reader is asked for: whole buckets
-// from the one holding rg.From to the one holding the last instant of rg, so
-// every returned bucket is complete.
+// from TrailingBuckets before the first requested bucket to the end of the
+// last, so every returned bucket is complete and has its baseline.
 func RegionalWindow(rg Range, b Bucket) Range {
-	return Range{From: b.Start(rg.From), To: b.Add(b.Start(rg.To.Add(-time.Nanosecond)), 1)}
+	return Range{
+		From: b.Add(b.Start(rg.From), -TrailingBuckets()),
+		To:   b.Add(b.Start(rg.To.Add(-time.Nanosecond)), 1),
+	}
 }
 
 // RegionalMix is what the store counts per (bucket, destination region) over
@@ -82,8 +88,41 @@ type RegionalCost struct {
 	Units     int
 }
 
-// RegionalFacts is everything the two reader methods answered for one window.
-type RegionalFacts struct {
-	Mix  []RegionalMix
-	Cost []RegionalCost
+// RegionalOrders is what the store counts per (bucket of the order's first
+// decision, destination region of that decision) over the orders whose every
+// group has a decision: those orders and the ones released from one node.
+type RegionalOrders struct {
+	Bucket     time.Time
+	Region     string
+	Sourced    int
+	SingleNode int
 }
+
+// BucketCount is a count per bucket (unsourceable orders: a declaration has no
+// region).
+type BucketCount struct {
+	Bucket time.Time
+	N      int
+}
+
+// RegionalFacts is everything the four reader methods answered for one window.
+type RegionalFacts struct {
+	Mix          []RegionalMix
+	Cost         []RegionalCost
+	Orders       []RegionalOrders
+	Unsourceable []BucketCount
+}
+
+// OrderComplete reports whether every group of an order has a decision: the
+// assignments with a decision reach the groups queued (an order with no queued
+// row projected counts as complete).
+func OrderComplete(decided, queued int) bool { return decided >= 1 && decided >= queued }
+
+// IsSingleNode reports whether an order is released whole from one node: its
+// last decisions name exactly one distinct node (a follower of a merged release
+// carries its carrier's node, ADR 0015).
+func IsSingleNode(distinctNodes int) bool { return distinctNodes == 1 }
+
+// FastNodeHitRate is null until F27 and F32 ship the tier and node subtype
+// the decision fact lacks (ADR 0021).
+func FastNodeHitRate(RegionalRow) *float64 { return nil }

@@ -9,7 +9,7 @@ import (
 	"github.com/claudioed/order-sourcing/internal/analytics/report"
 )
 
-// The regional steering contract (ADR 0020): ONE suite, run by the
+// The regional steering contract (ADR 0020, ADR 0021): ONE suite, run by the
 // in-memory twin here and by Postgres (postgres_regional_integration_test.go).
 
 func TestMemoryStoreRegionalContract(t *testing.T) {
@@ -27,6 +27,8 @@ func runRegionalContract(t *testing.T, newStore func(t *testing.T) store) {
 	t.Run("an empty store answers empty, non-nil regional facts", func(t *testing.T) { regionalEmpty(t, newStore(t)) })
 	t.Run("regional mix counts every release per bucket and region", func(t *testing.T) { regionalMix(t, newStore(t)) })
 	t.Run("regional cost is the last decision with a complete estimate", func(t *testing.T) { regionalCost(t, newStore(t)) })
+	t.Run("single node orders over the last decisions of complete orders", func(t *testing.T) { regionalOrders(t, newStore(t)) })
+	t.Run("unsourceable orders are distinct orders per bucket", func(t *testing.T) { regionalUnsourceable(t, newStore(t)) })
 	t.Run("the day bucket and the week boundary", func(t *testing.T) { regionalBuckets(t, newStore(t)) })
 }
 
@@ -60,13 +62,15 @@ func (sd *seeder) rdecided(d rd) {
 func regionalEmpty(t *testing.T, s store) {
 	mix, err1 := s.RegionalMix(ctx, weekWin, report.BucketWeek)
 	cost, err2 := s.RegionalCost(ctx, weekWin, report.BucketWeek)
-	for _, err := range []error{err1, err2} {
+	orders, err3 := s.RegionalOrders(ctx, weekWin, report.BucketWeek)
+	uns, err4 := s.UnsourceableOrders(ctx, weekWin, report.BucketWeek)
+	for _, err := range []error{err1, err2, err3, err4} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if mix == nil || cost == nil || len(mix)+len(cost) != 0 {
-		t.Fatalf("want empty non-nil: %v %v", mix, cost)
+	if mix == nil || cost == nil || orders == nil || uns == nil || len(mix)+len(cost)+len(orders)+len(uns) != 0 {
+		t.Fatalf("want empty non-nil: %v %v %v %v", mix, cost, orders, uns)
 	}
 }
 
@@ -141,6 +145,74 @@ func regionalCost(t *testing.T, s store) {
 		if have[kk] != v {
 			t.Errorf("%v = %v, want %v", kk, have[kk], v)
 		}
+	}
+}
+
+func regionalOrders(t *testing.T, s store) {
+	sd := &seeder{t: t, s: s}
+	at := w0.Add(9 * time.Hour)
+	q := func(order string, assignments ...string) {
+		for i, a := range assignments {
+			sd.queued(a, order, i+1, at.Add(-time.Hour))
+		}
+	}
+	q("o1", "a1", "a2") // two groups, one node
+	q("o2", "a3", "a4") // two nodes
+	q("o3", "a5", "a6") // only a5 decided: partly released
+	q("o4", "a7", "a8") // a8 follows a7 (a merged release)
+	q("o5", "a9")       // re-released to another node: the LAST decision counts
+	q("o6", "a10", "a11")
+	q("o7", "a12", "a13") // first decision on Sunday 23:59:59, second on Monday: bucket of the first
+	q("o8", "a14")
+	d := func(a, o, node string, extra func(*rd)) {
+		x := rd{assignment: a, order: o, node: node, region: "south", at: at, inRegion: boolp(true)}
+		if extra != nil {
+			extra(&x)
+		}
+		sd.rdecided(x)
+	}
+	d("a1", "o1", "n1", nil)
+	d("a2", "o1", "n1", nil)
+	d("a3", "o2", "n1", nil)
+	d("a4", "o2", "n2", nil)
+	d("a5", "o3", "n1", nil)
+	d("a7", "o4", "n1", nil)
+	d("a8", "o4", "n1", func(x *rd) { x.carrier = "a7" })
+	d("a9", "o5", "n1", nil)
+	d("a9", "o5", "n2", func(x *rd) { x.release = 2 })
+	d("a11", "o6", "n1", nil) // a10 was declared unsourceable: o6 never completes
+	sd.apply(report.Event{Kind: report.KindFulfillmentUnsourceable, AssignmentID: "a10", OrderID: "o6", OccurredAt: at})
+	d("a12", "o7", "n1", func(x *rd) { x.at = w1.Add(-time.Second) })
+	d("a13", "o7", "n1", func(x *rd) { x.at = w1.Add(time.Hour) })
+	d("a14", "o8", "n4", func(x *rd) { x.region = "" })
+
+	got, err := s.RegionalOrders(ctx, weekWin, report.BucketWeek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// W0 south: o1 (single), o2 (two nodes), o4 (follower: single), o5 (single), o7 (single); unknown: o8.
+	want := []report.RegionalOrders{
+		{Bucket: w0, Region: "", Sourced: 1, SingleNode: 1},
+		{Bucket: w0, Region: "south", Sourced: 5, SingleNode: 4},
+	}
+	if !slices.EqualFunc(got, want, func(x, y report.RegionalOrders) bool {
+		return x.Bucket.Equal(y.Bucket) && x.Region == y.Region && x.Sourced == y.Sourced && x.SingleNode == y.SingleNode
+	}) {
+		t.Fatalf("orders = %+v\nwant   %+v", got, want)
+	}
+}
+
+func regionalUnsourceable(t *testing.T, s store) {
+	sd := &seeder{t: t, s: s}
+	sd.apply(report.Event{Kind: report.KindFulfillmentUnsourceable, AssignmentID: "a1", OrderID: "o1", OccurredAt: w0.Add(time.Hour)})
+	sd.apply(report.Event{Kind: report.KindFulfillmentUnsourceable, AssignmentID: "a2", OrderID: "o1", OccurredAt: w0.Add(2 * time.Hour)}) // same order: once
+	sd.apply(report.Event{Kind: report.KindFulfillmentUnsourceable, AssignmentID: "a3", OrderID: "o2", OccurredAt: w1.Add(time.Hour)})
+	got, err := s.UnsourceableOrders(ctx, weekWin, report.BucketWeek)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || !got[0].Bucket.Equal(w0) || got[0].N != 1 || !got[1].Bucket.Equal(w1) || got[1].N != 1 {
+		t.Fatalf("unsourceable = %+v", got)
 	}
 }
 
