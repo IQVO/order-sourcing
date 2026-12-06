@@ -64,6 +64,18 @@ func TestRouterLogCarriesTheServerSpanTraceID(t *testing.T) {
 	}
 }
 
+func TestRouterDoesNotTraceTheLivenessProbe(t *testing.T) {
+	tp, mp := otel.GetTracerProvider(), otel.GetMeterProvider()
+	t.Cleanup(func() { otel.SetTracerProvider(tp); otel.SetMeterProvider(mp) })
+	recorder := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	router := newRouter(inbounda2a.Handler(inbounda2a.NewExecutor(inbounda2a.Deps{})), testCard(), slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "order-sourcing-a2a")
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if spans := recorder.Ended(); len(spans) != 0 {
+		t.Fatalf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}
+
 func TestRouterDoesNotLogTheLivenessProbe(t *testing.T) {
 	var buf bytes.Buffer
 	router := newRouter(inbounda2a.Handler(inbounda2a.NewExecutor(inbounda2a.Deps{})), testCard(), slog.New(slog.NewJSONHandler(&buf, nil)), "order-sourcing-a2a")
