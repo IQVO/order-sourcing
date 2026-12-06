@@ -246,6 +246,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"(default 100, maximum 500). Read-only; an unknown state or a limit outside 1..500 fails with " +
 			"validation-failed.",
 		Annotations: readOnly,
+		Meta:        authorityMeta(),
 	}, d.listAssignments)
 
 	addTool(server, &mcp.Tool{
@@ -256,6 +257,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"PENDING), the nodes that were excluded and why, and the lock, shipment and delivery facts once they apply. " +
 			"Read-only; fails with not-found for an unknown id.",
 		Annotations: readOnly,
+		Meta:        authorityMeta(),
 	}, d.getAssignment)
 }
 
