@@ -40,15 +40,20 @@ func cancelRequestRoundTrip(t *testing.T, fx Fixture) {
 // made at or before the instant, by request instant then id, at most limit.
 func cancelRequestsDue(t *testing.T, fx Fixture) {
 	requested(t, fx, "asg-late", "ord-1", 5)
-	requested(t, fx, "asg-b", "ord-2", 3)
+	requested(t, fx, "asg-0late", "ord-6", 5) // sorts first by id, after asg-b by instant
+	requested(t, fx, asgB, "ord-2", 3)
 	requested(t, fx, asgA, "ord-3", 3)
 	answered := requested(t, fx, "asg-answered", "ord-4", 1)
 	mustDo(t, func() error { _, err := answered.Lock(1, hours(2), hours(2)); return err })
 	save(t, fx, answered)
 	saveHistory(t, fx, released(t, "asg-plain", "ord-5"))
 	due, err := fx.Assignments.CancelRequestsDue(ctx(), hours(3), 10)
-	if err != nil || !reflect.DeepEqual(due, []assignment.ID{asgA, "asg-b"}) {
+	if err != nil || !reflect.DeepEqual(due, []assignment.ID{asgA, asgB}) {
 		t.Fatalf("CancelRequestsDue = %v %v: only pending requests made at or before the instant, by instant then id", due, err)
+	}
+	due, _ = fx.Assignments.CancelRequestsDue(ctx(), hours(9), 10)
+	if !reflect.DeepEqual(due, []assignment.ID{asgA, asgB, "asg-0late", "asg-late"}) {
+		t.Fatalf("CancelRequestsDue = %v: by request instant first, then id", due)
 	}
 	due, _ = fx.Assignments.CancelRequestsDue(ctx(), hours(9), 1)
 	if !reflect.DeepEqual(due, []assignment.ID{asgA}) {
@@ -60,5 +65,8 @@ func cancelRequestsDue(t *testing.T, fx Fixture) {
 	}
 }
 
-// asgA is the id that sorts first among the due requests.
-const asgA = "asg-a"
+// asgA and asgB are the ids that sort first among the due requests.
+const (
+	asgA = "asg-a"
+	asgB = "asg-b"
+)
