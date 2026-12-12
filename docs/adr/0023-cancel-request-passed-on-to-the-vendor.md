@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-12). Behind `VENDOR_CANCEL_HANDSHAKE` (default `false`: behaviour unchanged).
+Accepted (2026-12-12). Behind `VENDOR_CANCEL_HANDSHAKE` (default `false`, see Consequences).
 
 ## Context
 
@@ -30,5 +30,10 @@ cancel the vendor never agreed to.
 
 ## Consequences
 
-- With the flag off nothing changes; the chart renders both variables at the binary defaults.
+- With the flag off a cancel is immediate again. The only behaviour left is answering the requests
+  recorded while it was on: an acceptance, a refusal, a cancel or the queue sweep still answers a
+  pending request. The chart renders both variables at the binary defaults.
+- An acceptance arriving after the sweep granted a request by TTL is still the old "acceptance after
+  cancellation" residual (`ErrIllegalTransition`, logged) until vendor-connectivity answers the cancel
+  request.
 - A later change consumes vendor-connectivity's cancel answer and flips the default.
