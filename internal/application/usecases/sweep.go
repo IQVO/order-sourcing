@@ -38,7 +38,8 @@ func NewSweepQueue(d Deps, release *ReleaseToNode, reopt *ReoptimiseAssignment) 
 
 // Execute runs one pass: up to limit due releases, up to limit stale cancel
 // requests granted (ADR 0023), then up to limit re-optimisations after the
-// cursor. A row another writer changed meanwhile
+// cursor. A failed listing of the stale cancel requests is collected and the
+// re-optimisation page still runs. A row another writer changed meanwhile
 // (ports.ErrConcurrentUpdate) or that no longer exists is skipped; any other
 // error is collected and returned with the result.
 func (s *SweepQueue) Execute(ctx context.Context, after assignment.ID, limit int) (SweepResult, error) {
@@ -52,7 +53,7 @@ func (s *SweepQueue) Execute(ctx context.Context, after assignment.ID, limit int
 		s.count(&res, &res.Released, &errs, id, func() error { _, e := s.release.Execute(ctx, id); return e })
 	}
 	if err := s.answerStaleCancels(ctx, &res, &errs, limit); err != nil {
-		return res, errors.Join(append(errs, err)...)
+		errs = append(errs, err) // the re-optimisation page still runs
 	}
 	page, err := s.repo.Queued(ctx, after, limit)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/claudioed/order-sourcing/internal/application/ports"
 	"github.com/claudioed/order-sourcing/internal/application/usecases"
 	"github.com/claudioed/order-sourcing/internal/domain/assignment"
 )
@@ -133,5 +134,25 @@ func TestSweepDefaultCancelAnswerTTL(t *testing.T) {
 	e.must(err)
 	if e.get(id).State() != assignment.StateCancelled {
 		t.Fatal("the default TTL is over")
+	}
+}
+
+// failingCancelRequests fails the listing of the stale cancel requests.
+type failingCancelRequests struct{ ports.AssignmentRepository }
+
+func (failingCancelRequests) CancelRequestsDue(context.Context, time.Time, int) ([]assignment.ID, error) {
+	return nil, errBoom
+}
+
+func TestSweepKeepsReoptimisingWhenTheCancelRequestListingFails(t *testing.T) {
+	e := newEnv(t)
+	for _, o := range []string{"ord-1", "ord-2", "ord-3"} {
+		queueOrder(e, o)
+	}
+	e.deps.Assignments = failingCancelRequests{e.assignments}
+	res, err := newSweep(e).Execute(context.Background(), "", 2)
+	wantErr(t, err, errBoom)
+	if res.Reoptimised != 2 || res.Next != "asg-2" {
+		t.Fatalf("the re-optimisation page runs after a failed cancel request listing: %+v", res)
 	}
 }
