@@ -36,6 +36,8 @@ func acknowledgedTypes() map[string]bool {
 		"FulfillmentDelivered", "FulfillmentCancelled", "FulfillmentCancelRefused", "FulfillmentConstraintRevised",
 		// The consolidation facts (ADR 0015): the packages-per-order reports are a later slice.
 		"FulfillmentReleaseWithdrawn", "AssignmentsConsolidated", "AssignmentsDeconsolidated",
+		// The vendor cancel handshake request (ADR 0023): no report needs it.
+		"FulfillmentCancelRequested",
 	} {
 		out[cloudevents.Type(entityAssignment, name)] = true
 	}
