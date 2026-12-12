@@ -74,7 +74,16 @@ func (uc *CancelAssignment) Execute(ctx context.Context, cmd CancelAssignmentCom
 // group is a member of a live merge; merged reports the latter.
 func (uc *CancelAssignment) cancelOne(ctx context.Context, a *assignment.Assignment, reason string) (merged bool, err error) {
 	before, now := a.Version(), uc.now()
-	events, err := a.Cancel(reason, now)
+	var events []shared.Event
+	handshake, err := uc.handshake(ctx, a)
+	if err != nil {
+		return false, err
+	}
+	if handshake {
+		events, err = a.RequestCancel(reason, now)
+	} else {
+		events, err = a.Cancel(reason, now)
+	}
 	switch {
 	case errors.Is(err, assignment.ErrCancelAfterLock):
 		events, err = a.RefuseCancel(now)

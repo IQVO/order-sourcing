@@ -36,3 +36,4 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0020](./0020-regional-steering-per-region-report-and-target.md) | regional steering: a per-region report (in-region share against a target, cost per unit, in-region premium) and the policy columns on the decision fact | Accepted (2026-12-04) |
 | [0021](./0021-kpi-baseline-v3-on-the-regional-steering-report.md) | KPI baseline v3 on the regional steering report (single-node order share, unsourceable orders, trailing cost line; fast-node hit rate stays null) | Proposed (2026-12-04) |
 | [0022](./0022-agent-authority-levels-on-every-mcp-tool-and-a2a-skill.md) | Agent authority levels on every MCP tool and A2A skill (AS-1) | Accepted (2026-12-06) |
+| [0023](./0023-cancel-request-passed-on-to-the-vendor.md) | Cancel request passed on to the vendor of a released group | Accepted (2026-12-12) |
