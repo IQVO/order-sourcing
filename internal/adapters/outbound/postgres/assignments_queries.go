@@ -63,6 +63,14 @@ func (r *AssignmentRepository) Queued(ctx context.Context, after assignment.ID, 
 		ORDER BY assignment_id LIMIT $2`, string(after), limit)
 }
 
+// CancelRequestsDue implements ports.AssignmentRepository, served by
+// assignments_cancel_request_idx (ADR 0023).
+func (r *AssignmentRepository) CancelRequestsDue(ctx context.Context, requestedBefore time.Time, limit int) ([]assignment.ID, error) {
+	return r.ids(ctx, `SELECT assignment_id FROM assignments
+		WHERE state = 'RELEASED' AND cancel_requested_at IS NOT NULL AND NOT cancel_answered AND cancel_requested_at <= $1
+		ORDER BY cancel_requested_at, assignment_id LIMIT $2`, requestedBefore.UTC(), limit)
+}
+
 // QueuedByKey implements ports.AssignmentRepository: the merge candidates of a
 // carrier, served by assignments_consolidation_idx (ADR 0015).
 func (r *AssignmentRepository) QueuedByKey(ctx context.Context, key string, excludeID assignment.ID, limit int) ([]*assignment.Assignment, error) {
