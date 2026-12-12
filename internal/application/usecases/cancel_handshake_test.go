@@ -8,6 +8,7 @@ import (
 	"github.com/claudioed/order-sourcing/internal/application/ports"
 	"github.com/claudioed/order-sourcing/internal/application/usecases"
 	"github.com/claudioed/order-sourcing/internal/domain/assignment"
+	"github.com/claudioed/order-sourcing/internal/domain/network"
 )
 
 // handshakeEnv is a bench with the vendor cancel handshake on and one RELEASED group.
@@ -69,6 +70,23 @@ func TestCancelHandshakeKeepsTheImmediateCancelOnANonVendorNode(t *testing.T) {
 	if got := e.get(id); got.State() != assignment.StateCancelled {
 		t.Fatalf("a group released to a node vendor-connectivity does not serve cancels at once: %s", got.State())
 	}
+}
+
+// unknownNodes reads no node at all, as before network-topology registered it.
+type unknownNodes struct{ ports.ReadModels }
+
+func (unknownNodes) GetNode(context.Context, string) (network.Node, error) {
+	return network.Node{}, ports.ErrNotFound
+}
+
+func TestCancelHandshakeKeepsTheImmediateCancelOnAnUnknownNode(t *testing.T) {
+	e, id := handshakeEnv(t)
+	e.deps.ReadModels = unknownNodes{e.deps.ReadModels}
+	e.cancel("evt-1")
+	if got := e.get(id); got.State() != assignment.StateCancelled || got.CancelRequest().Pending() {
+		t.Fatalf("a node nobody registered cancels at once: %s %+v", got.State(), got.CancelRequest())
+	}
+	wantNames(t, e.eventNames(), append(releasedNames, "FulfillmentCancelled")...)
 }
 
 func TestCancelHandshakeAcceptanceLocksAndRefuses(t *testing.T) {
