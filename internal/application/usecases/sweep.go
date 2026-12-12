@@ -14,6 +14,8 @@ type SweepResult struct {
 	Released    int
 	Reoptimised int
 	Skipped     int
+	// CancelsAnswered counts the stale cancel requests granted (ADR 0023).
+	CancelsAnswered int
 	// Next is the cursor of the next re-optimisation page ("" after the last).
 	Next assignment.ID
 }
@@ -26,15 +28,18 @@ type SweepQueue struct {
 	clock   ports.Clock
 	release *ReleaseToNode
 	reopt   *ReoptimiseAssignment
+	w       writer
 }
 
 // NewSweepQueue builds the sweep.
 func NewSweepQueue(d Deps, release *ReleaseToNode, reopt *ReoptimiseAssignment) *SweepQueue {
-	return &SweepQueue{repo: d.Assignments, clock: d.Clock, release: release, reopt: reopt}
+	return &SweepQueue{repo: d.Assignments, clock: d.Clock, release: release, reopt: reopt, w: writer{d}}
 }
 
-// Execute runs one pass: up to limit due releases, then up to limit
-// re-optimisations after the cursor. A row another writer changed meanwhile
+// Execute runs one pass: up to limit due releases, up to limit stale cancel
+// requests granted (ADR 0023), then up to limit re-optimisations after the
+// cursor. A failed listing of the stale cancel requests is collected and the
+// re-optimisation page still runs. A row another writer changed meanwhile
 // (ports.ErrConcurrentUpdate) or that no longer exists is skipped; any other
 // error is collected and returned with the result.
 func (s *SweepQueue) Execute(ctx context.Context, after assignment.ID, limit int) (SweepResult, error) {
@@ -46,6 +51,9 @@ func (s *SweepQueue) Execute(ctx context.Context, after assignment.ID, limit int
 	}
 	for _, id := range due {
 		s.count(&res, &res.Released, &errs, id, func() error { _, e := s.release.Execute(ctx, id); return e })
+	}
+	if err := s.answerStaleCancels(ctx, &res, &errs, limit); err != nil {
+		errs = append(errs, err) // the re-optimisation page still runs
 	}
 	page, err := s.repo.Queued(ctx, after, limit)
 	if err != nil {

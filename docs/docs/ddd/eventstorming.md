@@ -235,5 +235,5 @@ Still open:
 | Hotspot | Where it comes from |
 | --- | --- |
 | Cross-region as penalty versus rule | Business decision 5 reads as a filter; `CrossRegionPenalty` is 1000 points |
-| Acceptance after cancellation | A `PurchaseOrderAccepted` for a `CANCELLED` assignment is `ErrIllegalTransition` and only logged; the vendor may still ship |
+| Acceptance after cancellation | With `VENDOR_CANCEL_HANDSHAKE` off (the default), a `PurchaseOrderAccepted` for a `CANCELLED` assignment is `ErrIllegalTransition` and only logged; the vendor may still ship. The opt-in handshake ([ADR 0023](/docs/adr/0023-cancel-request-passed-on-to-the-vendor)) closes it: the cancel of a `RELEASED` vendor group raises `FulfillmentCancelRequested` and keeps the group `RELEASED`; an acceptance then locks it and raises `FulfillmentCancelRefused` (`CANCEL_AFTER_ACKNOWLEDGEMENT`), a rejection or expiry cancels it without a new search, and the sweep grants a request left unanswered for `VENDOR_CANCEL_ANSWER_TTL` (15m). The flag stays off until vendor-connectivity answers the request |
 | Pickup departure cancelled after the lock | `DepartureCancelled` updates the read model; no transition handles a locked assignment whose departure is gone |

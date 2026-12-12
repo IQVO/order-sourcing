@@ -43,7 +43,8 @@ raised with every `FulfillmentReleasedToNode`, in the same transaction, with its
 own id, ONLY on the analytics topic. `SourcingPolicyPublished` (ADR 0014) is
 analytics only as well, raised by `PUT /sourcing-policy`. ADR 0015 adds three
 types: `FulfillmentReleaseWithdrawn` on the events topic and the analytics-only
-`AssignmentsConsolidated` and `AssignmentsDeconsolidated`.
+`AssignmentsConsolidated` and `AssignmentsDeconsolidated`. ADR 0023 adds
+`FulfillmentCancelRequested` on the events topic.
 
 ```text
 type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentQueued stream: analytics
@@ -61,6 +62,7 @@ type: com.retailnetwork.commerce.order-sourcing.policy.SourcingPolicyPublished s
 type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleaseWithdrawn stream: events
 type: com.retailnetwork.commerce.order-sourcing.assignment.AssignmentsConsolidated stream: analytics
 type: com.retailnetwork.commerce.order-sourcing.assignment.AssignmentsDeconsolidated stream: analytics
+type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested stream: events
 ```
 
 | Event | Raised when | `data` |
@@ -79,6 +81,7 @@ type: com.retailnetwork.commerce.order-sourcing.assignment.AssignmentsDeconsolid
 | `SourcingPolicyPublished` | `PUT /sourcing-policy` stores version n+1 (analytics only, ADR 0014) | `{version, crossRegionSurchargeCents, maxCostDeviationPercent, consolidationMaxAssignments, publishedAt}` (subject and key = `policy`; `consolidationMaxAssignments` 0..10, ADR 0015) |
 | `FulfillmentReleaseWithdrawn` | a promise revision dissolves a merged release (ADR 0015) | `{assignmentId, releaseNo, orderId, groupNo, reason, withdrawnAt}` (subject = the carrier; `reason` is `PROMISE_REVISED`) |
 | `AssignmentsConsolidated` | ReleaseToNode releases a merged package (analytics only, ADR 0015) | `{carrierAssignmentId, releaseNo, nodeId, memberCount, units, members[{assignmentId, orderId, groupNo, promiseId, units}], consolidatedAt}` (subject = the carrier) |
+| `FulfillmentCancelRequested` | CancelAssignment on a group RELEASED to a vendor node while the vendor cancel handshake is on (ADR 0023) | `{assignmentId, releaseNo, orderId, groupNo, reason}` |
 | `AssignmentsDeconsolidated` | a merged release is dissolved (analytics only, ADR 0015) | `{carrierAssignmentId, releaseNo, reason, triggerAssignmentId?, memberAssignmentIds[], deconsolidatedAt}` (subject = the carrier; `reason` is `PROMISE_REVISED`, `PURCHASE_ORDER_REJECTED` or `PURCHASE_ORDER_EXPIRED`) |
 
 Payload rules:
@@ -93,7 +96,9 @@ Payload rules:
   `FulfillmentLocked.lockReason` is `PURCHASE_ORDER_ACCEPTED`;
   `FulfillmentUnsourceable.reason` is `NO_CANDIDATE` or `NODE_REFUSED`;
   `FulfillmentCancelRefused.reason` is `CANCEL_AFTER_LOCK`, or `CANCEL_WHILE_MERGED`
-  for a member of a live merge that is not yet locked (ADR 0015).
+  for a member of a live merge that is not yet locked (ADR 0015), or
+  `CANCEL_AFTER_ACKNOWLEDGEMENT` when the vendor accepted the purchase order while
+  a cancel request waited for its answer (ADR 0023).
 - A breaking payload change is a new `.v2` type and dataschema, never a
   mutation of v1.
 

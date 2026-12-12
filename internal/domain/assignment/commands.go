@@ -257,7 +257,8 @@ func (a *Assignment) pendingRelease(no int) (*Release, error) {
 
 // RefuseRelease handles the node's refusal of release no (HandleNodeRefusal):
 // outcome is REJECTED (with the vendor's reasonCode) or EXPIRED. The node is
-// excluded; best is the next candidate or nil when none is left.
+// excluded; best is the next candidate or nil when none is left. While a cancel
+// request is pending the refusal cancels the group instead (ADR 0023).
 func (a *Assignment) RefuseRelease(no int, outcome Outcome, reasonCode string, best *Candidate, releaseAt, now time.Time) ([]shared.Event, error) {
 	if a.state.Committed() {
 		return nil, fmt.Errorf("%w: assignment %s is %s", ErrAssignmentLocked, a.id, a.state)
@@ -271,6 +272,12 @@ func (a *Assignment) RefuseRelease(no int, outcome Outcome, reasonCode string, b
 	rel, err := a.pendingRelease(no)
 	if err != nil {
 		return nil, err
+	}
+	if a.cancelRequest.Pending() {
+		// The vendor refused the release while a cancel request waited for its
+		// answer: the group is cancelled, never re-sourced (ADR 0023).
+		rel.Outcome, rel.ReasonCode = outcome, reasonCode
+		return a.grantCancel(now), nil
 	}
 	reason, why := ReasonPurchaseOrderExpired, "EXPIRED"
 	if outcome == OutcomeRejected {

@@ -111,6 +111,12 @@ config:
   # SWEEP_INTERVAL: period of the virtual-queue sweep (Go duration). Empty =
   # not rendered (binary default 15s).
   sweepInterval: ""
+  # VENDOR_CANCEL_HANDSHAKE: pass the cancel of a RELEASED group on to the
+  # vendor and wait for its answer (ADR 0023). Rendered at the binary default.
+  vendorCancelHandshake: "false"
+  # VENDOR_CANCEL_ANSWER_TTL: how long a cancel request passed on to the vendor
+  # waits before the sweep grants it (Go duration, binary default 15m).
+  vendorCancelAnswerTTL: "15m"
   # SHUTDOWN_DRAIN_DELAY: wait between /readyz flipping to 503 and closing the
   # listener. Always rendered, in whole seconds ("5s", "0s"), because the
   # terminationGracePeriodSeconds guard is computed from it.

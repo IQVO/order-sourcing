@@ -38,6 +38,8 @@ type Assignment struct {
 	consolidationKey string
 	consolidatedInto ID
 	members          []ID
+	// cancelRequest is the cancel request passed on to the vendor (ADR 0023).
+	cancelRequest CancelRequest
 }
 
 // New is the input of Queue. ConsolidationKey is optional: "" never merges.
