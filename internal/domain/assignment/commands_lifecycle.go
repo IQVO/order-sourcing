@@ -9,7 +9,9 @@ import (
 )
 
 // Lock applies the node's acceptance of release no (LockAssignment). A repeat
-// on an assignment already locked by that release returns no events.
+// on an assignment already locked by that release returns no events. While a
+// cancel request is pending the lock also refuses it (FulfillmentCancelRefused,
+// CANCEL_AFTER_ACKNOWLEDGEMENT, ADR 0023).
 func (a *Assignment) Lock(no int, acceptedAt, now time.Time) ([]shared.Event, error) {
 	if a.state.Committed() {
 		if last, ok := a.lastRelease(); ok && last.No == no && last.Outcome == OutcomeAccepted {
@@ -28,7 +30,13 @@ func (a *Assignment) Lock(no int, acceptedAt, now time.Time) ([]shared.Event, er
 	if err != nil {
 		return nil, err
 	}
-	return a.lock(rel, a.MergedAssignmentIDs(), acceptedAt, now), nil
+	events := a.lock(rel, a.MergedAssignmentIDs(), acceptedAt, now)
+	if a.cancelRequest.Pending() {
+		// The vendor acknowledged before it saw the cancel request: the group
+		// ships and the request is refused (ADR 0023).
+		events = append(events, a.refuseRequestedCancel())
+	}
+	return events, nil
 }
 
 // lock accepts the pending release rel and raises FulfillmentLocked; merged is
@@ -121,6 +129,7 @@ func (a *Assignment) MarkDelivered(trackingNumber string, deliveredAt, now time.
 // ErrCancelAfterLock; a member of a live merge that is still RELEASED is
 // ErrCancelWhileMerged (ADR 0015); a repeat on CANCELLED returns no events. A
 // PENDING release stays as it is: vendor-connectivity cancels the purchase order.
+// A pending cancel request (ADR 0023) is answered by the cancel.
 func (a *Assignment) Cancel(reason string, now time.Time) ([]shared.Event, error) {
 	switch a.state {
 	case StateCancelled:
@@ -135,12 +144,7 @@ func (a *Assignment) Cancel(reason string, now time.Time) ([]shared.Event, error
 	if !shared.ValidTextN(reason, MaxReason) {
 		return nil, shared.Invalid("reason must be 1 to %d printable characters", MaxReason)
 	}
-	a.state = StateCancelled
-	a.cancelReason = reason
-	a.candidate = nil
-	a.releaseAt = time.Time{}
-	a.touch(now)
-	return []shared.Event{FulfillmentCancelled{Base: a.base(), OrderID: a.orderID, GroupNo: a.groupNo, Reason: reason}}, nil
+	return a.cancel(reason, now), nil
 }
 
 // RefuseCancel answers a cancel request that came after the lock

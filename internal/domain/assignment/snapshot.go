@@ -37,6 +37,8 @@ type Snapshot struct {
 	ConsolidationKey string
 	ConsolidatedInto ID
 	Members          []ID
+	// CancelRequest is the cancel request passed on to the vendor (ADR 0023).
+	CancelRequest CancelRequest
 }
 
 // Snapshot returns the persisted form (deep copies).
@@ -49,6 +51,7 @@ func (a *Assignment) Snapshot() Snapshot {
 		ShippedAt: a.shippedAt, Delivered: slices.Clone(a.delivered), DeliveredAt: a.deliveredAt,
 		CancelReason: a.cancelReason, UpdatedAt: a.updatedAt,
 		ConsolidationKey: a.consolidationKey, ConsolidatedInto: a.consolidatedInto, Members: slices.Clone(a.members),
+		CancelRequest: a.cancelRequest,
 	}
 	if a.candidate != nil {
 		c := a.candidate.clone()
@@ -70,8 +73,9 @@ func Restore(s Snapshot) (*Assignment, error) {
 		trackingNumbers: slices.Clone(s.TrackingNumbers), shippedAt: shared.UTC(s.ShippedAt),
 		delivered: slices.Clone(s.Delivered), deliveredAt: shared.UTC(s.DeliveredAt), cancelReason: s.CancelReason,
 		updatedAt: shared.UTC(s.UpdatedAt), consolidationKey: s.ConsolidationKey, consolidatedInto: s.ConsolidatedInto,
-		members: slices.Clone(s.Members),
+		members: slices.Clone(s.Members), cancelRequest: s.CancelRequest,
 	}
+	a.cancelRequest.RequestedAt = shared.UTC(a.cancelRequest.RequestedAt)
 	a.promise.DeliverByLatest = shared.UTC(a.promise.DeliverByLatest)
 	a.promise.DeliverByEarliest = shared.UTC(a.promise.DeliverByEarliest)
 	if s.Candidate != nil {
@@ -99,6 +103,9 @@ func checkSnapshot(s Snapshot) error {
 		return err
 	}
 	if err := checkMerge(s); err != nil {
+		return err
+	}
+	if err := checkCancelRequest(s); err != nil {
 		return err
 	}
 	return checkState(s)
