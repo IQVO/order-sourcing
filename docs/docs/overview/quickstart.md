@@ -25,7 +25,7 @@ from `apis/openapi.yaml`. Where a number or a body is shown it comes from a name
 | Node 20 | | building this documentation site (`docs/`) |
 | lefthook | optional | `lefthook install` wires `fmt-check`, `vet`, `lint` at pre-commit and `make check` at pre-push |
 
-The fleet runs **one** Kafka broker, reachable at `localhost:9092` from the kind cluster; the docker-compose Kafka is retired.
+The fleet runs **one** Kafka broker, reachable at `localhost:9092` from the k3s cluster; the docker-compose Kafka is retired.
 This repository ships no docker-compose file. `cmd/api` needs Postgres **and** Kafka to boot and to be ready: there is no mode
 without them. `cmd/mcp` and `cmd/a2a` need Postgres only.
 
