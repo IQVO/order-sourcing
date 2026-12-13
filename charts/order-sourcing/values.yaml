@@ -112,8 +112,9 @@ config:
   # not rendered (binary default 15s).
   sweepInterval: ""
   # VENDOR_CANCEL_HANDSHAKE: pass the cancel of a RELEASED group on to the
-  # vendor and wait for its answer (ADR 0023). Rendered at the binary default.
-  vendorCancelHandshake: "false"
+  # vendor and wait for its answer (ADR 0023, on by default since ADR 0024).
+  # Rendered at the binary default; "false" restores the immediate cancel.
+  vendorCancelHandshake: "true"
   # VENDOR_CANCEL_ANSWER_TTL: how long a cancel request passed on to the vendor
   # waits before the sweep grants it (Go duration, binary default 15m).
   vendorCancelAnswerTTL: "15m"

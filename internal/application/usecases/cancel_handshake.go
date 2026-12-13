@@ -9,6 +9,12 @@ import (
 	"github.com/claudioed/order-sourcing/internal/domain/network"
 )
 
+// DefaultCancelHandshake is whether the cancel of a RELEASED vendor group is
+// passed on to the vendor when VENDOR_CANCEL_HANDSHAKE is unset: on since
+// vendor-connectivity answers the request (ADR 0024). cmd/api and the
+// acceptance scenarios of the default configuration both read it.
+const DefaultCancelHandshake = true
+
 // DefaultCancelAnswerTTL is how long a cancel request passed on to the vendor
 // waits for its answer before the sweep grants it (ADR 0023).
 const DefaultCancelAnswerTTL = 15 * time.Minute

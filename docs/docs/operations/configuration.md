@@ -37,6 +37,8 @@ optional value is logged at WARN and the default is used.
 | `EVENT_PUBLISHER` | `kafka` | no | Only `kafka` (or unset) is accepted. `log` is refused ("not supported") and any other value is a boot error. |
 | `HTTP_ADDR` | `:8080` | no | REST listen address. |
 | `SWEEP_INTERVAL` | `15s` | no | Period of the virtual-queue sweep (releases due assignments, re-optimises the other queued ones). |
+| `VENDOR_CANCEL_HANDSHAKE` | `true` | no | Chart key `config.vendorCancelHandshake`. Pass the cancel of a RELEASED vendor group on to vendor-connectivity and wait for its answer (ADR 0023, on by default since ADR 0024). `false` restores the immediate cancel; requests recorded while it was on still drain via acceptance, refusal, vendor cancel or the sweep after the TTL. Not a bool = boot error. |
+| `VENDOR_CANCEL_ANSWER_TTL` | `15m` | no | Chart key `config.vendorCancelAnswerTTL`. How long a cancel request passed on to the vendor waits for an answer before the sweep grants it (Go duration). Zero, negative or not a duration = boot error. |
 | `OUTBOX_RELAY_INTERVAL` | `1s` | no | Poll interval of the outbox relay. |
 | `OUTBOX_MAX_ATTEMPTS` | `20` | no | Publish failures before the relay excludes a row; `0` = unlimited. Negative or non-numeric = default. |
 | `SHUTDOWN_DRAIN_DELAY` | `5s` | no | Wait between flipping `/readyz` to 503 and closing the listener; `0` disables the wait. |

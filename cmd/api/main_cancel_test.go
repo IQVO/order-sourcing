@@ -10,8 +10,12 @@ import (
 func TestLoadCancelHandshake(t *testing.T) {
 	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
 	got, err := loadCancelHandshake(env(nil))
-	if err != nil || got.enabled || got.ttl != usecases.DefaultCancelAnswerTTL {
-		t.Fatalf("defaults = %+v %v: off, 15m", got, err)
+	if err != nil || !got.enabled || got.ttl != usecases.DefaultCancelAnswerTTL {
+		t.Fatalf("defaults = %+v %v: on, 15m", got, err)
+	}
+	got, err = loadCancelHandshake(env(map[string]string{"VENDOR_CANCEL_HANDSHAKE": "false"}))
+	if err != nil || got.enabled {
+		t.Fatalf("an explicit false turns the handshake off: %+v %v", got, err)
 	}
 	got, err = loadCancelHandshake(env(map[string]string{"VENDOR_CANCEL_HANDSHAKE": "true", "VENDOR_CANCEL_ANSWER_TTL": "2m"}))
 	if err != nil || !got.enabled || got.ttl != 2*time.Minute {

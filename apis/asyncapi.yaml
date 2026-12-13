@@ -35,8 +35,8 @@ info:
     single-group release; absent `consolidationKey` on CustomerOrderPlaced means the order never merges.
 
 
-    **Consumed.** Thirty-four event types from nine producers (ADR 0003): commands that drive the aggregate (CustomerOrderPlaced,
-    CustomerOrderCancelled, PromiseRevised, the purchase-order outcomes, VendorShipmentConfirmed, PackageDelivered,
+    **Consumed.** Thirty-six event types from nine producers (ADR 0003): commands that drive the aggregate (CustomerOrderPlaced,
+    CustomerOrderCancelled, PromiseRevised, the purchase-order outcomes, the answers to a cancel request, VendorShipmentConfirmed, PackageDelivered,
     BookingMoved) and the events that feed the five local read models (NodeProfileView, NetworkGraphView, AvailabilityView,
     ScorecardView, PromiseBookPressureView). Every consumer is idempotent on the CloudEvents `id` and dispatches
     on the full `type`; unknown types and fields are ignored. Messages that are not CloudEvents and unrouted types are skipped; undecodable or invalid payloads and handlers that exhaust 5 attempts go to `<topic>.dlq`.
@@ -240,7 +240,7 @@ channels:
     address: retailnetwork.vendor-connectivity.events
     title: vendor-connectivity integration topic
     description: vendor-connectivity's integration topic. This service consumes `PurchaseOrderAccepted`, `PurchaseOrderRejected`,
-      `PurchaseOrderExpired`, `VendorShipmentConfirmed` under the stable consumer group read from the mandatory
+      `PurchaseOrderExpired`, `PurchaseOrderCancelled`, `PurchaseOrderCancelRefused`, `VendorShipmentConfirmed` under the stable consumer group read from the mandatory
       environment variable named in the operation. Every other type on the topic is ignored.
     messages:
       PurchaseOrderAccepted:
@@ -249,6 +249,10 @@ channels:
         $ref: '#/components/messages/PurchaseOrderRejected'
       PurchaseOrderExpired:
         $ref: '#/components/messages/PurchaseOrderExpired'
+      PurchaseOrderCancelled:
+        $ref: '#/components/messages/PurchaseOrderCancelled'
+      PurchaseOrderCancelRefused:
+        $ref: '#/components/messages/PurchaseOrderCancelRefused'
       VendorShipmentConfirmed:
         $ref: '#/components/messages/VendorShipmentConfirmed'
 operations:
@@ -442,7 +446,7 @@ operations:
   consumeVendorConnectivity:
     action: receive
     title: Consume vendor-connectivity events
-    summary: Consume 4 event type(s) of vendor-connectivity.
+    summary: Consume 6 event type(s) of vendor-connectivity.
     description: Idempotent on the CloudEvents `id` (inbox table processed_events, written in the same transaction
       as the effect); dispatch on the full `type`. A message that is not a valid CloudEvents 1.0 event, or whose `type` is not handled, is logged and skipped (committed, not dead-lettered). A payload that can never be applied (undecodable `data` or a validation failure) and a handler that keeps failing (5 attempts) are published to `<topic>.dlq` with `x-dlq-source-topic`, `x-dlq-source-partition`, `x-dlq-source-offset` and `x-dlq-error` headers. Consumer group from `VENDOR_CONNECTIVITY_CONSUMER_GROUP`.
     tags:
@@ -453,6 +457,8 @@ operations:
     - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderAccepted'
     - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderRejected'
     - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderExpired'
+    - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderCancelled'
+    - $ref: '#/channels/vendorConnectivityEvents/messages/PurchaseOrderCancelRefused'
     - $ref: '#/channels/vendorConnectivityEvents/messages/VendorShipmentConfirmed'
 components:
   messages:
@@ -950,7 +956,6 @@ components:
             groupNo: 1
             reason: CANCEL_AFTER_LOCK
     FulfillmentCancelRequested:
-      x-no-consumer-reason: 'ADR 0023: vendor-connectivity starts answering the cancel request in a follow-up; until then the answer timeout cancels the group'
       name: FulfillmentCancelRequested
       title: A cancel request for a vendor-released group waits for the vendor's answer
       summary: A cancel request for a vendor-released group waits for the vendor's answer.
@@ -961,7 +966,10 @@ components:
         The group stays RELEASED: the purchase order of (`assignmentId`, `releaseNo`) decides. An acceptance locks the
         group and refuses the cancel (FulfillmentLocked and FulfillmentCancelRefused with `reason`
         CANCEL_AFTER_ACKNOWLEDGEMENT); a rejection or an expiry cancels it (FulfillmentCancelled, never a re-sourcing);
-        no answer within `VENDOR_CANCEL_ANSWER_TTL` cancels it (FulfillmentCancelled). `reason` is the request''s reason.'
+        vendor-connectivity answers it with PurchaseOrderCancelled (the group is cancelled, FulfillmentCancelled) or
+        PurchaseOrderCancelRefused (locked and refused, unless the acceptance already did); no answer within
+        `VENDOR_CANCEL_ANSWER_TTL` cancels it (FulfillmentCancelled). `reason` is the request''s reason.
+        Consumers: vendor-connectivity (AnswerCancelRequest, its ADR 0017).'
       contentType: application/cloudevents+json
       tags:
       - name: assignment
@@ -2171,6 +2179,70 @@ components:
             releaseNo: 1
             nodeId: node-fc-ws-sor-01
             ackBy: '2026-10-22T16:25:00Z'
+    PurchaseOrderCancelled:
+      name: PurchaseOrderCancelled
+      title: The vendor cancelled a purchase order
+      summary: The vendor cancelled an ISSUED purchase order.
+      description: '`type` = `com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled`,
+        from vendor-connectivity (stream `events`). Fields relied on are required; every other field is ignored.
+        Use: AnswerCancelRequest (granted, ADR 0023): while a cancel request is pending on (`assignmentId`,
+        `releaseNo`) the group is CANCELLED with the request''s reason (FulfillmentCancelled). Without a pending
+        request on that release (none made, already answered, another or no `releaseNo`) it is logged and changes nothing.'
+      contentType: application/cloudevents+json
+      tags:
+      - name: consumed
+      payload:
+        $ref: '#/components/schemas/PurchaseOrderCancelledEvent'
+      examples:
+      - name: PurchaseOrderCancelled
+        summary: The vendor cancelled the purchase order a cancel request asked about.
+        payload:
+          specversion: '1.0'
+          id: 9b2f4c1e-6a7d-4e0b-8f31-2c5d7a9e1b44
+          source: /retailnetwork/vendor-connectivity
+          type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelled
+          subject: po-55120
+          time: '2026-10-22T19:01:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:vendor-connectivity:events:PurchaseOrderCancelled:v1
+          data:
+            poNumber: po-55120
+            assignmentId: asg-7f3c2d10
+            releaseNo: 1
+            reason: CUSTOMER_REQUEST
+    PurchaseOrderCancelRefused:
+      name: PurchaseOrderCancelRefused
+      title: The vendor refused a cancel request
+      summary: The vendor refused a cancel request on a purchase order it already accepted.
+      description: '`type` = `com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused`,
+        from vendor-connectivity (stream `events`). Fields relied on are required; every other field is ignored.
+        Use: AnswerCancelRequest (refused, ADR 0023). The refusal is final and only follows the acceptance: a request
+        still pending on (`assignmentId`, `releaseNo`) locks the group and raises FulfillmentLocked and
+        FulfillmentCancelRefused (`reason` CANCEL_AFTER_ACKNOWLEDGEMENT); when PurchaseOrderAccepted already did, or
+        no request is pending on that release, it is logged and changes nothing.'
+      contentType: application/cloudevents+json
+      tags:
+      - name: consumed
+      payload:
+        $ref: '#/components/schemas/PurchaseOrderCancelRefusedEvent'
+      examples:
+      - name: PurchaseOrderCancelRefused
+        summary: The vendor had accepted the purchase order; the cancel request is refused.
+        payload:
+          specversion: '1.0'
+          id: 2c7e9a41-5d3b-4f8e-a1c6-7b0d2e9f4a58
+          source: /retailnetwork/vendor-connectivity
+          type: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderCancelRefused
+          subject: po-55120
+          time: '2026-10-22T19:01:02Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:vendor-connectivity:events:PurchaseOrderCancelRefused:v1
+          data:
+            poNumber: po-55120
+            assignmentId: asg-7f3c2d10
+            releaseNo: 1
+            state: ACCEPTED
+            reasonCode: CANCEL_AFTER_ACKNOWLEDGEMENT
     VendorShipmentConfirmed:
       name: VendorShipmentConfirmed
       title: The vendor confirmed shipment of an order
@@ -3455,6 +3527,36 @@ components:
               nodeId: *id002
               reasonCode: *id002
               rejectedAt: *id001
+    PurchaseOrderCancelledEvent:
+      allOf:
+      - $ref: '#/components/schemas/ConsumedCloudEvent'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - assignmentId
+            properties:
+              poNumber: *id002
+              assignmentId: *id002
+              releaseNo: *id003
+              reason: *id002
+    PurchaseOrderCancelRefusedEvent:
+      allOf:
+      - $ref: '#/components/schemas/ConsumedCloudEvent'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - assignmentId
+            - releaseNo
+            properties:
+              poNumber: *id002
+              assignmentId: *id002
+              releaseNo: *id003
+              state: *id002
+              reasonCode: *id002
     PurchaseOrderExpiredEvent:
       allOf:
       - $ref: '#/components/schemas/ConsumedCloudEvent'

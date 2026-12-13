@@ -94,9 +94,9 @@ done
 [[ "$(env_value "$all_deployment" SHUTDOWN_DRAIN_DELAY)" == "7s" ]] || fail "config.shutdownDrainDelay is not rendered"
 [[ "$(env_value "$all_deployment" SWEEP_INTERVAL)" == "30s" ]] || fail "config.sweepInterval is not rendered"
 # The vendor cancel handshake (ADR 0023) renders at the binary's own defaults.
-[[ "$(env_value "$api_deployment" VENDOR_CANCEL_HANDSHAKE)" == "false" ]] || fail "VENDOR_CANCEL_HANDSHAKE must render at the binary default false"
+[[ "$(env_value "$api_deployment" VENDOR_CANCEL_HANDSHAKE)" == "true" ]] || fail "VENDOR_CANCEL_HANDSHAKE must render at the binary default true"
 [[ "$(env_value "$api_deployment" VENDOR_CANCEL_ANSWER_TTL)" == "15m" ]] || fail "VENDOR_CANCEL_ANSWER_TTL must render at the binary default 15m"
-grep -q '^  VENDOR_CANCEL_HANDSHAKE: "false"' <<<"$configmap" || fail "the ConfigMap does not carry VENDOR_CANCEL_HANDSHAKE"
+grep -q '^  VENDOR_CANCEL_HANDSHAKE: "true"' <<<"$configmap" || fail "the ConfigMap does not carry VENDOR_CANCEL_HANDSHAKE"
 grep -q '^  VENDOR_CANCEL_ANSWER_TTL: "15m"' <<<"$configmap" || fail "the ConfigMap does not carry VENDOR_CANCEL_ANSWER_TTL"
 [[ "$(env_value "$all_deployment" OUTBOX_RELAY_INTERVAL)" == "2s" ]] || fail "config.outboxRelayInterval is not rendered"
 grep -q '^  OUTBOX_RELAY_INTERVAL: "2s"' <<<"$all_configmap" || fail "the ConfigMap does not carry OUTBOX_RELAY_INTERVAL"
