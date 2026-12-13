@@ -88,6 +88,7 @@ release version. Every key under `config.*` maps one-to-one to a `cmd/api` varia
 | `config.eventPublisher` | `EVENT_PUBLISHER` | Only `kafka`. |
 | `config.outboxRelayInterval`, `outboxMaxAttempts`, `sweepInterval`, `httpAddr`, `logLevel` | `OUTBOX_RELAY_INTERVAL`, `OUTBOX_MAX_ATTEMPTS`, `SWEEP_INTERVAL`, `HTTP_ADDR`, `LOG_LEVEL` | Optional ones are not rendered while empty, so the binary default applies. |
 | `config.shutdownDrainDelay` | `SHUTDOWN_DRAIN_DELAY` | Whole seconds (`5s`), always rendered. |
+| `config.vendorCancelHandshake`, `config.vendorCancelAnswerTTL` | `VENDOR_CANCEL_HANDSHAKE`, `VENDOR_CANCEL_ANSWER_TTL` | Always rendered, at the binary defaults `"true"` and `"15m"`. `"false"` restores the immediate cancel; see "Turning the vendor cancel handshake off" below. |
 | `terminationGracePeriodSeconds` | n/a | Default 60. The chart refuses a value that does not exceed `shutdownDrainDelay` + 30 s (HTTP 10 s + consumers and sweep 10 s + relay 10 s). |
 | `otel.enabled`, `otel.endpoint`, `otel.serviceName`, `environment` | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `ENVIRONMENT` (and `SERVICE_VERSION` from the image tag) | `otel.enabled=false` renders no `OTEL_*` variable and the binaries fall back to `localhost:4317`. The `mcp` component gets `<serviceName>-mcp`. |
 | `mcp.enabled`, `mcp.httpAddr`, `mcp.route.*` | `MCP_ADDR` | `mcp.httpAddr` must equal `mcp.service.targetPort`. |
@@ -224,6 +225,21 @@ changes: version 0 is the default (both levers 0, off).
 4. Watch `ordersourcing_sourcing_policy_version` (the version last read) and `ordersourcing_budget_preferred_total{kind="region"}`
    (releases the budget decided) in Grafana, and the cost-to-serve report of `cmd/os-reports`.
 5. To switch it off publish `{}` (both levers 0): that creates a new version, versions are never deleted.
+
+## Turning the vendor cancel handshake off (ADR 0024)
+
+The handshake (ADR 0023, on by default since ADR 0024) passes the shopper's cancel of a RELEASED vendor group on to
+vendor-connectivity as `FulfillmentCancelRequested` and waits for its answer: `PurchaseOrderCancelled` cancels the group,
+`PurchaseOrderCancelRefused` locks it, and an acceptance, rejection or expiry of the release decides it as before. A request no
+answer reaches within `VENDOR_CANCEL_ANSWER_TTL` (15m) is granted by the sweep.
+
+1. Set `config.vendorCancelHandshake: "false"` in the Helm values (a rollout). New cancels of RELEASED vendor groups are then
+   immediate again, as for every other node.
+2. Requests recorded while it was on are not dropped: each still drains via acceptance, refusal, vendor cancel or the TTL sweep,
+   which runs whatever the flag says. Nothing has to be cleaned up by hand.
+3. Until vendor-connectivity's answering release (its ADR 0017) is deployed, no `PurchaseOrderCancelled` or
+   `PurchaseOrderCancelRefused` arrives, so every cancel of a released vendor group waits up to the TTL before the sweep cancels
+   it. Deploy vendor-connectivity first, or ship with `"false"` until it is live.
 
 ## Turning consolidation on (ADR 0015)
 
