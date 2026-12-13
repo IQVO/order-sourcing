@@ -31,6 +31,7 @@ type UseCases struct {
 	Revise      *usecases.ApplyRevisedPromise
 	Refusal     *usecases.HandleNodeRefusal
 	Lock        *usecases.LockAssignment
+	CancelReply *usecases.AnswerCancelRequest
 	Ship        *usecases.MarkShipped
 	Deliver     *usecases.MarkDelivered
 	PickupMoved *usecases.RecordPickupMoved

@@ -140,7 +140,8 @@ func buildServices(pool *pgxpool.Pool, readiness *inboundhttp.Readiness, metrics
 		pool: pool, outbox: outbox, deps: deps,
 		handlers: inboundkafka.Handlers{UC: inboundkafka.UseCases{
 			Queue: usecases.NewQueueAssignment(deps), Cancel: usecases.NewCancelAssignment(deps), Revise: usecases.NewApplyRevisedPromise(deps),
-			Refusal: usecases.NewHandleNodeRefusal(deps), Lock: usecases.NewLockAssignment(deps), Ship: usecases.NewMarkShipped(deps),
+			Refusal: usecases.NewHandleNodeRefusal(deps), Lock: usecases.NewLockAssignment(deps), CancelReply: usecases.NewAnswerCancelRequest(deps),
+			Ship:    usecases.NewMarkShipped(deps),
 			Deliver: usecases.NewMarkDelivered(deps), PickupMoved: usecases.NewRecordPickupMoved(deps), Processed: usecases.NewRecordProcessed(deps),
 			Project: usecases.NewProjector(deps),
 		}},

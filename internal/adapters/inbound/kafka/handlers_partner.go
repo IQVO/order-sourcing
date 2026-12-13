@@ -26,7 +26,8 @@ func (h Handlers) NodePerformance() map[string]HandlerFunc {
 	return m
 }
 
-// VendorConnectivity handles the purchase-order outcomes and the shipment confirmation.
+// VendorConnectivity handles the purchase-order outcomes, the answers to a cancel
+// request and the shipment confirmation.
 func (h Handlers) VendorConnectivity() map[string]HandlerFunc {
 	const p = "com.retailnetwork.partner.vendor-connectivity.purchaseorder."
 	m := map[string]HandlerFunc{}
@@ -47,6 +48,15 @@ func (h Handlers) VendorConnectivity() map[string]HandlerFunc {
 	}
 	refusal("PurchaseOrderRejected", assignment.OutcomeRejected)
 	refusal("PurchaseOrderExpired", assignment.OutcomeExpired)
+	// The answers to FulfillmentCancelRequested (ADR 0023).
+	answer := func(name string, granted bool) {
+		typed(m, p+name, func(ctx context.Context, e ce.Event, d po) error {
+			return discard(h.UC.CancelReply.Execute(ctx, usecases.AnswerCancelRequestCommand{Meta: meta(e), AssignmentID: assignment.ID(d.AssignmentID),
+				ReleaseNo: d.ReleaseNo, Granted: granted}))
+		})
+	}
+	answer("PurchaseOrderCancelled", true)
+	answer("PurchaseOrderCancelRefused", false)
 	typed(m, p+"VendorShipmentConfirmed", func(ctx context.Context, e ce.Event, d struct {
 		AssignmentID    string    `json:"assignmentId"`
 		TrackingNumbers []string  `json:"trackingNumbers"`
