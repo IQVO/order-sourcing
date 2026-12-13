@@ -1,14 +1,36 @@
 package features_test
 
-import "github.com/cucumber/godog"
+import (
+	"github.com/cucumber/godog"
+
+	"github.com/claudioed/order-sourcing/internal/application/usecases"
+	"github.com/claudioed/order-sourcing/internal/domain/assignment"
+)
+
+const vendorPurchaseOrderPrefix = "com.retailnetwork.partner.vendor-connectivity.purchaseorder."
 
 // registerCancelHandshakeSteps holds the switch of the vendor cancel handshake
-// (VENDOR_CANCEL_HANDSHAKE, ADR 0023). The world starts every scenario with it
-// off, the shipped default, so the scenarios that do not name it pin the
-// immediate cancel.
+// (VENDOR_CANCEL_HANDSHAKE, ADR 0023) and the vendor's answers to a cancel
+// request. The world starts every scenario with the handshake off, so the
+// scenarios that do not name it pin the immediate cancel; the binary's own
+// default is on (cmd/api).
 func registerCancelHandshakeSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the vendor cancel handshake is on$`, func() error {
 		w.deps.CancelHandshake = true
 		return nil
+	})
+	// event is the CloudEvents id, so the same id replays a redelivery.
+	sc.Step(`^the vendor (cancels|refuses to cancel) the purchase order of release (\d+) as event "([^"]*)"$`, func(how string, no int, event string) error {
+		granted := how == "cancels"
+		typ := vendorPurchaseOrderPrefix + "PurchaseOrderCancelRefused"
+		if granted {
+			typ = vendorPurchaseOrderPrefix + "PurchaseOrderCancelled"
+		}
+		return w.onOnly(func(id assignment.ID) error {
+			_, err := usecases.NewAnswerCancelRequest(w.deps).Execute(w.ctx(), usecases.AnswerCancelRequestCommand{
+				Meta: usecases.Meta{EventID: event, EventType: typ}, AssignmentID: id, ReleaseNo: no, Granted: granted,
+			})
+			return err
+		})
 	})
 }

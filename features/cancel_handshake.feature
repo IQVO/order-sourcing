@@ -31,6 +31,46 @@ Feature: Cancel of a released vendor group is passed on to the vendor
     Then the last command published "FulfillmentCancelled"
     And the assignment of "ord-1" group 1 is "CANCELLED"
 
+  Scenario: The vendor's cancel completes the requested cancel with the request's reason, once
+    Given the customer cancels group 1 of order "ord-1"
+    When the vendor cancels the purchase order of release 1 as event "po-cancelled-1"
+    Then the last command published "FulfillmentCancelled"
+    And the last "FulfillmentCancelled" event has "Reason" "UNSPECIFIED"
+    And the assignment of "ord-1" group 1 is "CANCELLED"
+    When the vendor cancels the purchase order of release 1 as event "po-cancelled-1"
+    Then the last command published nothing
+    When the vendor cancels the purchase order of release 1 as event "po-cancelled-2"
+    Then the last command published nothing
+    And the assignment of "ord-1" group 1 is "CANCELLED"
+
+  Scenario: The vendor's refusal locks the group and refuses the cancel, once
+    Given the customer cancels group 1 of order "ord-1"
+    When the vendor refuses to cancel the purchase order of release 1 as event "po-refused-1"
+    Then the last command published "FulfillmentLocked, FulfillmentCancelRefused"
+    And the last "FulfillmentCancelRefused" event has "Reason" "CANCEL_AFTER_ACKNOWLEDGEMENT"
+    And the assignment of "ord-1" group 1 is "LOCKED"
+    When the vendor refuses to cancel the purchase order of release 1 as event "po-refused-1"
+    Then the last command published nothing
+    When the vendor refuses to cancel the purchase order of release 1 as event "po-refused-2"
+    Then the last command published nothing
+    And the assignment of "ord-1" group 1 is "LOCKED"
+
+  Scenario: The vendor's refusal after its acceptance adds nothing
+    Given the customer cancels group 1 of order "ord-1"
+    And the node accepts release 1
+    When the vendor refuses to cancel the purchase order of release 1 as event "po-refused-1"
+    Then the last command published nothing
+    And the assignment of "ord-1" group 1 is "LOCKED"
+
+  Scenario: An answer without a pending request on that release changes nothing
+    When the vendor cancels the purchase order of release 1 as event "po-cancelled-1"
+    Then the last command published nothing
+    And the assignment of "ord-1" group 1 is "RELEASED"
+    Given the customer cancels group 1 of order "ord-1"
+    When the vendor cancels the purchase order of release 2 as event "po-cancelled-2"
+    Then the last command published nothing
+    And the assignment of "ord-1" group 1 is "RELEASED"
+
   Scenario: An unanswered request is granted after the answer timeout
     Given the customer cancels group 1 of order "ord-1"
     And the clock is advanced by 14 minutes
