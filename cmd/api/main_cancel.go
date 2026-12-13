@@ -9,8 +9,8 @@ import (
 )
 
 // cancelHandshakeEnv is the vendor cancel handshake configuration (ADR 0023):
-// VENDOR_CANCEL_HANDSHAKE (bool, default false) and VENDOR_CANCEL_ANSWER_TTL
-// (Go duration, default 15m).
+// VENDOR_CANCEL_HANDSHAKE (bool, default true since vendor-connectivity answers
+// the request, ADR 0024) and VENDOR_CANCEL_ANSWER_TTL (Go duration, default 15m).
 type cancelHandshakeEnv struct {
 	enabled bool
 	ttl     time.Duration
@@ -18,7 +18,7 @@ type cancelHandshakeEnv struct {
 
 // loadCancelHandshake parses both variables; an invalid value refuses the start.
 func loadCancelHandshake(env func(string) string) (cancelHandshakeEnv, error) {
-	out := cancelHandshakeEnv{ttl: usecases.DefaultCancelAnswerTTL}
+	out := cancelHandshakeEnv{enabled: true, ttl: usecases.DefaultCancelAnswerTTL}
 	if raw := env("VENDOR_CANCEL_HANDSHAKE"); raw != "" {
 		b, err := strconv.ParseBool(raw)
 		if err != nil {

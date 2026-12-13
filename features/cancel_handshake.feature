@@ -1,10 +1,12 @@
 Feature: Cancel of a released vendor group is passed on to the vendor
   With the vendor cancel handshake on (VENDOR_CANCEL_HANDSHAKE, ADR 0023), the cancel of a RELEASED
   group whose purchase order a vendor node holds is not decided here at once: the group stays
-  RELEASED and the request goes to the vendor. The vendor's answer decides it: an acceptance locks
-  the group and refuses the cancel, a rejection or an expiry cancels it without a new search, and
-  no answer within the answer timeout (15 minutes by default) grants it. With the handshake off,
-  the shipped default, the cancel is immediate (fulfilment.feature).
+  RELEASED and the request goes to the vendor. The vendor's answer decides it: an acceptance or a
+  cancel refusal (PurchaseOrderCancelRefused) locks the group and refuses the cancel, a vendor
+  cancel (PurchaseOrderCancelled), a rejection or an expiry cancels it without a new search, and
+  no answer within the answer timeout (15 minutes by default) grants it. The binary ships with the
+  handshake on (ADR 0024); these scenarios switch it on because the world starts with it off, so
+  that fulfilment.feature keeps pinning the immediate cancel.
 
   Background:
     Given a network with vendor nodes "fc-a" and "fc-b" that both reach the delivery station "ds-1"

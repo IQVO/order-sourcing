@@ -41,8 +41,8 @@ type Deps struct {
 	// acceptances (ADR 0015); nil records nothing.
 	ConsolidationMetrics ports.ConsolidationMetrics
 	// CancelHandshake (VENDOR_CANCEL_HANDSHAKE) passes the cancel of a RELEASED
-	// group on to the vendor instead of cancelling at once (ADR 0023); false
-	// keeps the immediate cancel. CancelAnswerTTL (VENDOR_CANCEL_ANSWER_TTL) is
+	// group on to the vendor instead of cancelling at once (ADR 0023; cmd/api
+	// defaults it to true, ADR 0024); false keeps the immediate cancel. CancelAnswerTTL (VENDOR_CANCEL_ANSWER_TTL) is
 	// how long a request waits for its answer before the sweep grants it; zero
 	// means DefaultCancelAnswerTTL.
 	CancelHandshake bool

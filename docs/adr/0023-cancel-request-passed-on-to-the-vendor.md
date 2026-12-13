@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (2026-12-12). Behind `VENDOR_CANCEL_HANDSHAKE` (default `false`, see Consequences).
+Accepted (2026-12-12). Behind `VENDOR_CANCEL_HANDSHAKE` (default `false` here; amended by
+[ADR 0024](./0024-vendor-cancel-answers-consumed-handshake-on-by-default.md): the vendor's answers are
+consumed and the default is `true`).
 
 ## Context
 
