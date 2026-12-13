@@ -43,6 +43,12 @@ it (its ADR 0017) on `retailnetwork.vendor-connectivity.events`:
   RELEASED vendor group waits for the vendor.
 - A cancel the vendor grants after the answer timeout already cancelled the group is a no-op here; the
   purchase order is cancelled on the vendor side as well.
+- A refusal arriving after the answer timeout already cancelled the group is the remaining gap: the vendor
+  will ship a group this context cancelled. It changes nothing here, is logged as a WARN and counted in
+  `ordersourcing_cancel_answer_contradicting_total{answer="REFUSED"}` (a vendor cancel of a committed group
+  counts as `answer="GRANTED"`); keep `VENDOR_CANCEL_ANSWER_TTL` above the vendor's answer time.
+- When a refusal locks the group (its acceptance was lost), `lockedAt` is the consumer's clock at the refusal,
+  not the vendor's acceptance time, which the refusal does not carry.
 - Deploying the chart default with an image older than this change still works: the old binary parses
   `true` and answers the requests by acceptance, rejection, expiry or the timeout.
 - vendor-connectivity can drop `x-no-consumer-reason` from `PurchaseOrderCancelled` and

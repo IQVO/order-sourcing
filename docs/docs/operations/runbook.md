@@ -240,6 +240,9 @@ answer reaches within `VENDOR_CANCEL_ANSWER_TTL` (15m) is granted by the sweep.
 3. Until vendor-connectivity's answering release (its ADR 0017) is deployed, no `PurchaseOrderCancelled` or
    `PurchaseOrderCancelRefused` arrives, so every cancel of a released vendor group waits up to the TTL before the sweep cancels
    it. Deploy vendor-connectivity first, or ship with `"false"` until it is live.
+4. Watch `ordersourcing_cancel_answer_contradicting_total{answer}` (WARN log lines alongside): `REFUSED` is a refusal for a
+   group the TTL already cancelled (the vendor will ship it), `GRANTED` a vendor cancel of a committed group. Expect near zero;
+   a rising `REFUSED` count means the TTL is shorter than the vendor's answer time.
 
 ## Turning consolidation on (ADR 0015)
 

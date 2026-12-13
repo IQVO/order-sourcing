@@ -27,7 +27,9 @@ func (a *Assignment) GrantRequestedCancel(no int, now time.Time) []shared.Event 
 // FulfillmentCancelRefused with CANCEL_AFTER_ACKNOWLEDGEMENT), exactly as the
 // acceptance would. The usual order is acceptance first: the lock has then
 // answered the request and the refusal returns no events, as it does for any
-// group without a pending request on release no.
+// group without a pending request on release no. The refusal carries no
+// acceptance time, so when it is the one that locks (the acceptance was lost)
+// lockedAt is now, the processing time of the refusal.
 func (a *Assignment) DenyRequestedCancel(no int, now time.Time) []shared.Event {
 	if !a.answerable(no) {
 		return nil

@@ -88,7 +88,7 @@ func newReplayWorld(t *testing.T) *replayWorld {
 		t.Fatalf("pool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-	svc := buildServices(pool, nil, nil, nil, nil)
+	svc := buildServices(pool, nil, nil, nil, nil, nil)
 	repo := &racingRepo{AssignmentRepository: svc.deps.Assignments, pool: pool}
 	deps := svc.deps
 	deps.Assignments = repo

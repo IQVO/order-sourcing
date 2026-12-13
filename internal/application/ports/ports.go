@@ -181,3 +181,13 @@ type ConsolidationMetrics interface {
 	// StaleAccept counts an acceptance for a release that is no longer pending.
 	StaleAccept(ctx context.Context)
 }
+
+// CancelAnswerMetrics records vendor cancel answers that contradict the group
+// (ADR 0024); the implementation lives in internal/adapters/outbound/telemetry
+// and a nil Deps.CancelAnswerMetrics records nothing.
+type CancelAnswerMetrics interface {
+	// ContradictingCancelAnswer counts one answer that contradicts the group's
+	// state: answer GRANTED (PurchaseOrderCancelled) for a committed group, or
+	// REFUSED (PurchaseOrderCancelRefused) for a cancelled one.
+	ContradictingCancelAnswer(ctx context.Context, answer string)
+}

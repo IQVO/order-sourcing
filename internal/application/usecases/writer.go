@@ -40,6 +40,9 @@ type Deps struct {
 	// ConsolidationMetrics records merges, withdrawals, refused cancels and stale
 	// acceptances (ADR 0015); nil records nothing.
 	ConsolidationMetrics ports.ConsolidationMetrics
+	// CancelAnswerMetrics counts vendor cancel answers that contradict the
+	// group's state (ADR 0024); nil records nothing.
+	CancelAnswerMetrics ports.CancelAnswerMetrics
 	// CancelHandshake (VENDOR_CANCEL_HANDSHAKE) passes the cancel of a RELEASED
 	// group on to the vendor instead of cancelling at once (ADR 0023; cmd/api
 	// defaults it to true, ADR 0024); false keeps the immediate cancel. CancelAnswerTTL (VENDOR_CANCEL_ANSWER_TTL) is
@@ -99,6 +102,19 @@ func (noConsolidationMetrics) Consolidated(context.Context, int) {}
 func (noConsolidationMetrics) Withdrawn(context.Context, string) {}
 func (noConsolidationMetrics) CancelRefused(context.Context)     {}
 func (noConsolidationMetrics) StaleAccept(context.Context)       {}
+
+// cancelAnswerMetrics returns the configured CancelAnswerMetrics or a no-op.
+func (d Deps) cancelAnswerMetrics() ports.CancelAnswerMetrics {
+	if d.CancelAnswerMetrics != nil {
+		return d.CancelAnswerMetrics
+	}
+	return noCancelAnswerMetrics{}
+}
+
+// noCancelAnswerMetrics is the CancelAnswerMetrics of a Deps without one.
+type noCancelAnswerMetrics struct{}
+
+func (noCancelAnswerMetrics) ContradictingCancelAnswer(context.Context, string) {}
 
 // writer is what every command embeds.
 type writer struct{ Deps }
