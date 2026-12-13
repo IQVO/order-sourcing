@@ -250,7 +250,7 @@ sequenceDiagram
 Source: `usecases/commands.go` (`LockAssignment.Execute`), `domain/assignment/commands.go` (`Lock`). The `CANCELLED` branch is the
 known residual "acceptance after cancellation": the acceptance is only logged and the vendor may still ship the group
 ([Bounded context canvas](/docs/ddd/bounded-context-canvas#open-questions)). That holds with `VENDOR_CANCEL_HANDSHAKE` turned
-off. With it on (the default since [ADR 0024](/docs/adr/0024-vendor-cancel-answers-consumed-handshake-on-by-default)) ([ADR 0023](/docs/adr/0023-cancel-request-passed-on-to-the-vendor)), the cancel of a `RELEASED` vendor group
+off. With the handshake ([ADR 0023](/docs/adr/0023-cancel-request-passed-on-to-the-vendor), on by default since [ADR 0024](/docs/adr/0024-vendor-cancel-answers-consumed-handshake-on-by-default)) on, the cancel of a `RELEASED` vendor group
 keeps it `RELEASED` with a pending request, and an acceptance then locks it and raises `FulfillmentCancelRefused`
 (`CANCEL_AFTER_ACKNOWLEDGEMENT`).
 
