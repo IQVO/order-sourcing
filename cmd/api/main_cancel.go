@@ -18,7 +18,7 @@ type cancelHandshakeEnv struct {
 
 // loadCancelHandshake parses both variables; an invalid value refuses the start.
 func loadCancelHandshake(env func(string) string) (cancelHandshakeEnv, error) {
-	out := cancelHandshakeEnv{enabled: true, ttl: usecases.DefaultCancelAnswerTTL}
+	out := cancelHandshakeEnv{enabled: usecases.DefaultCancelHandshake, ttl: usecases.DefaultCancelAnswerTTL}
 	if raw := env("VENDOR_CANCEL_HANDSHAKE"); raw != "" {
 		b, err := strconv.ParseBool(raw)
 		if err != nil {
