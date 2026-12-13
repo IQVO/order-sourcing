@@ -21,13 +21,13 @@ info:
     it decides which vendor node and path fulfil each shipment group (ADR 0001, ADR 0002).
 
 
-    **Published.** Fourteen events of the FulfillmentAssignment aggregate (entity `assignment`): nine on `retailnetwork.order-sourcing.events`
-    (the eight integration events and FulfillmentReleaseWithdrawn, ADR 0015) and the five analytics-only ones (FulfillmentQueued,
+    **Published.** Fifteen events of the FulfillmentAssignment aggregate (entity `assignment`): ten on `retailnetwork.order-sourcing.events`
+    (the eight integration events, FulfillmentReleaseWithdrawn, ADR 0015, and FulfillmentCancelRequested, ADR 0023) and the five analytics-only ones (FulfillmentQueued,
     FulfillmentSourcingDecided, FulfillmentDelivered, AssignmentsConsolidated, AssignmentsDeconsolidated) ONLY on `retailnetwork.order-sourcing.analytics`,
-    plus a fifteenth, analytics-only event of the SourcingPolicy aggregate (entity `policy`, subject `policy`): SourcingPolicyPublished (ADR 0014),
+    plus a sixteenth, analytics-only event of the SourcingPolicy aggregate (entity `policy`, subject `policy`): SourcingPolicyPublished (ADR 0014),
     through a **transactional outbox**: the aggregate row and its already-encoded events are written in ONE database
     transaction and an always-on relay drains them to Kafka (at-least-once; the CloudEvents `id` is stored with
-    the outbox row, so a retry republishes the same `id`). The fifteen types are catalogued in ADR 0004, ADR 0014 and ADR 0015.
+    the outbox row, so a retry republishes the same `id`). The sixteen types are catalogued in ADR 0004, ADR 0014, ADR 0015 and ADR 0023.
 
 
     **Consolidation (ADR 0015).** A release may be MERGED: the carrier''s FulfillmentReleasedToNode lists the `members` and the union of the lines
@@ -95,6 +95,8 @@ channels:
         $ref: '#/components/messages/FulfillmentConstraintRevised'
       FulfillmentReleaseWithdrawn:
         $ref: '#/components/messages/FulfillmentReleaseWithdrawn'
+      FulfillmentCancelRequested:
+        $ref: '#/components/messages/FulfillmentCancelRequested'
   orderSourcingAnalytics:
     address: retailnetwork.order-sourcing.analytics
     title: order-sourcing analytics topic
@@ -253,7 +255,7 @@ operations:
   publishOrderSourcingEvents:
     action: send
     title: Publish order-sourcing integration events
-    summary: Publish the nine integration events through the transactional outbox.
+    summary: Publish the ten integration events through the transactional outbox.
     description: The service sends the integration events of FulfillmentAssignment to `retailnetwork.order-sourcing.events`.
       Consumers route on the full `type`.
     tags:
@@ -270,6 +272,7 @@ operations:
     - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentCancelRefused'
     - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentConstraintRevised'
     - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentReleaseWithdrawn'
+    - $ref: '#/channels/orderSourcingEvents/messages/FulfillmentCancelRequested'
   publishOrderSourcingAnalytics:
     action: send
     title: Publish order-sourcing analytics events
@@ -919,8 +922,11 @@ components:
         of FulfillmentCancelled when the request arrives in LOCKED, SHIPPED or DELIVERED (contracts-delta E11, gap
         G12), or while the group is a member of a MERGED release that is not yet locked (ADR 0015). The state does not
         change and nothing is withdrawn. `reason` is CANCEL_AFTER_LOCK, or CANCEL_WHILE_MERGED for the merged case,
-        where the request can be retried after the carrier''s lock or after a dissolution. The vendor ships and the
-        shopper path becomes a return. Consumer: customer-ordering.'
+        where the request can be retried after the carrier''s lock or after a dissolution. With the vendor cancel
+        handshake on (ADR 0023) it is also raised, next to FulfillmentLocked and with `reason`
+        CANCEL_AFTER_ACKNOWLEDGEMENT, when the vendor accepts the purchase order while a cancel request
+        (FulfillmentCancelRequested) waits for its answer. The vendor ships and the shopper path becomes a return.
+        Consumer: customer-ordering.'
       contentType: application/cloudevents+json
       tags:
       - name: assignment
@@ -943,6 +949,42 @@ components:
             orderId: ord-51a0c9
             groupNo: 1
             reason: CANCEL_AFTER_LOCK
+    FulfillmentCancelRequested:
+      x-no-consumer-reason: 'ADR 0023: vendor-connectivity starts answering the cancel request in a follow-up; until then the answer timeout cancels the group'
+      name: FulfillmentCancelRequested
+      title: A cancel request for a vendor-released group waits for the vendor's answer
+      summary: A cancel request for a vendor-released group waits for the vendor's answer.
+      description: '`type` = `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested`;
+        subject and key = the assignmentId; stream `events` (topic `retailnetwork.order-sourcing.events`). Raised by
+        CancelAssignment instead of FulfillmentCancelled when the vendor cancel handshake is on
+        (`VENDOR_CANCEL_HANDSHAKE`, ADR 0023) and the group is RELEASED, not merged, to a node operated by a vendor.
+        The group stays RELEASED: the purchase order of (`assignmentId`, `releaseNo`) decides. An acceptance locks the
+        group and refuses the cancel (FulfillmentLocked and FulfillmentCancelRefused with `reason`
+        CANCEL_AFTER_ACKNOWLEDGEMENT); a rejection or an expiry cancels it (FulfillmentCancelled, never a re-sourcing);
+        no answer within `VENDOR_CANCEL_ANSWER_TTL` cancels it (FulfillmentCancelled). `reason` is the request''s reason.'
+      contentType: application/cloudevents+json
+      tags:
+      - name: assignment
+      payload:
+        $ref: '#/components/schemas/FulfillmentCancelRequestedEvent'
+      examples:
+      - name: FulfillmentCancelRequested
+        summary: A cancel request for a vendor-released group waits for the vendor's answer.
+        payload:
+          specversion: '1.0'
+          id: 3f6c2a9e-8b1d-4c7a-9e55-0d2f6b7a1c71
+          source: /retailnetwork/order-sourcing
+          type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested
+          subject: asg-7f3c2d10
+          time: '2026-10-22T19:01:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:order-sourcing:events:FulfillmentCancelRequested:v1
+          data:
+            assignmentId: asg-7f3c2d10
+            releaseNo: 1
+            orderId: ord-51a0c9
+            groupNo: 1
+            reason: CUSTOMER_REQUEST
     FulfillmentConstraintRevised:
       x-no-consumer-reason: "pending: contracts-delta E12 / gap G13; no consumer declared in any retail spec yet"
       name: FulfillmentConstraintRevised
@@ -2654,6 +2696,7 @@ components:
                 enum:
                 - CANCEL_AFTER_LOCK
                 - CANCEL_WHILE_MERGED
+                - CANCEL_AFTER_ACKNOWLEDGEMENT
     FulfillmentConstraintRevisedEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'
@@ -2669,6 +2712,25 @@ components:
               assignmentId: *id002
               revisionNo: *id003
               deliverByLatest: *id001
+    FulfillmentCancelRequestedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - assignmentId
+            - releaseNo
+            - orderId
+            - groupNo
+            - reason
+            properties:
+              assignmentId: *id002
+              releaseNo: *id003
+              orderId: *id002
+              groupNo: *id003
+              reason: *id002
     FulfillmentReleaseWithdrawnEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'

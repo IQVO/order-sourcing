@@ -217,7 +217,10 @@ Resolved by the build (the aggregator's earlier canvas listed them as gaps):
 Still open:
 
 - **Acceptance after cancellation.** A `PurchaseOrderAccepted` for a `CANCELLED` assignment is `ErrIllegalTransition`; the consumer
-  logs it and acknowledges. Nothing undoes the vendor's acceptance, so the vendor may still ship a cancelled group.
+  logs it and acknowledges. Nothing undoes the vendor's acceptance, so the vendor may still ship a cancelled group. The opt-in
+  `VENDOR_CANCEL_HANDSHAKE` ([ADR 0023](/docs/adr/0023-cancel-request-passed-on-to-the-vendor)) passes the cancel of a `RELEASED`
+  vendor group on as `FulfillmentCancelRequested` and lets the vendor's answer decide it. It is off by default until
+  vendor-connectivity answers the request; while it is off, the behaviour above holds.
 - **Book pressure only rises.** No event says a book has room again; the penalty applies until the departure passes.
 - **A cancelled pickup departure after the lock.** `BookingMoved` repoints a locked assignment; nothing handles a cancelled
   departure for a locked one.

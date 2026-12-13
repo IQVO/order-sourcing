@@ -20,6 +20,8 @@ func runAssignments(t *testing.T, f Factory) {
 	t.Run("due and queued", func(t *testing.T) { dueAndQueued(t, f(t)) })
 	t.Run("the merge fields round trip", func(t *testing.T) { mergeRoundTrip(t, f(t)) })
 	t.Run("queued by consolidation key", func(t *testing.T) { queuedByKey(t, f(t)) })
+	t.Run("the cancel request round trips", func(t *testing.T) { cancelRequestRoundTrip(t, f(t)) })
+	t.Run("cancel requests due", func(t *testing.T) { cancelRequestsDue(t, f(t)) })
 }
 
 func missIsNotFound(t *testing.T, fx Fixture) {

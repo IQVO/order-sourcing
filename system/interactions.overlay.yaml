@@ -339,6 +339,75 @@ interactions:
       criticality: best-effort
       onFailure: outbox-retry
 
+  - id: cancel-assignment-publish-fulfillment-cancel-requested
+    technology: event.publish
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      effect: write
+      event: { channel: retailnetwork.order-sourcing.events, type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRequested }
+    business:
+      capability: sourcing.order-cancellation
+      process: order-cancellation
+      useCase: CancelAssignment
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled, actor: system }
+      purpose: "Pass a cancel request for a group released to a vendor node on to the vendor before cancelling, while the vendor cancel handshake is on (ADR 0023)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: lock-assignment-publish-fulfillment-cancel-refused
+    technology: event.publish
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      effect: write
+      event: { channel: retailnetwork.order-sourcing.events, type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRefused }
+    business:
+      capability: sourcing.order-cancellation
+      process: order-cancellation
+      useCase: LockAssignment
+      triggers:
+        - { kind: event, ref: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderAccepted, actor: system }
+      purpose: "Refuse a pending cancel request because the vendor accepted the purchase order first (CANCEL_AFTER_ACKNOWLEDGEMENT, ADR 0023)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: handle-node-refusal-publish-fulfillment-cancelled
+    technology: event.publish
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      effect: write
+      event: { channel: retailnetwork.order-sourcing.events, type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled }
+    business:
+      capability: sourcing.order-cancellation
+      process: order-cancellation
+      useCase: HandleNodeRefusal
+      triggers:
+        - { kind: event, ref: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderRejected, actor: system }
+        - { kind: event, ref: com.retailnetwork.partner.vendor-connectivity.purchaseorder.PurchaseOrderExpired, actor: system }
+      purpose: "Complete a pending cancel request when the vendor rejects or lets the purchase order expire, instead of re-sourcing the group (ADR 0023)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: sweep-queue-publish-fulfillment-cancelled
+    technology: event.publish
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      effect: write
+      event: { channel: retailnetwork.order-sourcing.events, type: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled }
+    business:
+      capability: sourcing.order-cancellation
+      process: order-cancellation
+      useCase: SweepQueue
+      triggers:
+        - { kind: schedule, ref: queue-sweep, actor: system }
+      purpose: "Cancel a group whose cancel request got no vendor answer within VENDOR_CANCEL_ANSWER_TTL (ADR 0023)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
   - id: apply-revised-promise-publish-fulfillment-constraint-revised
     technology: event.publish
     operation:

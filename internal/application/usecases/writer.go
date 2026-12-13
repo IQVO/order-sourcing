@@ -40,6 +40,13 @@ type Deps struct {
 	// ConsolidationMetrics records merges, withdrawals, refused cancels and stale
 	// acceptances (ADR 0015); nil records nothing.
 	ConsolidationMetrics ports.ConsolidationMetrics
+	// CancelHandshake (VENDOR_CANCEL_HANDSHAKE) passes the cancel of a RELEASED
+	// group on to the vendor instead of cancelling at once (ADR 0023); false
+	// keeps the immediate cancel. CancelAnswerTTL (VENDOR_CANCEL_ANSWER_TTL) is
+	// how long a request waits for its answer before the sweep grants it; zero
+	// means DefaultCancelAnswerTTL.
+	CancelHandshake bool
+	CancelAnswerTTL time.Duration
 }
 
 // Meta identifies the Kafka message that triggered a command. A zero Meta (a

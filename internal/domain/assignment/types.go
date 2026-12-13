@@ -105,6 +105,9 @@ const (
 	ReasonNodeRefused           = "NODE_REFUSED"
 	LockReasonAccepted          = "PURCHASE_ORDER_ACCEPTED"
 	ReasonCancelAfterLock       = "CANCEL_AFTER_LOCK"
+	// ReasonCancelAfterAcknowledgement refuses a pending cancel request because
+	// the vendor accepted the purchase order first (ADR 0023).
+	ReasonCancelAfterAcknowledgement = "CANCEL_AFTER_ACKNOWLEDGEMENT"
 	// ReasonCancelWhileMerged refuses a cancel of a member of a live merge that
 	// is not yet LOCKED; ReasonConsolidationWithdrawn is the reassignment reason
 	// of a member re-queued after its merge was withdrawn (ADR 0015).

@@ -292,10 +292,8 @@ func payload(ev shared.Event) (any, error) {
 		return deliveredData{id, e.OrderID, e.GroupNo, utc(e.DeliveredAt)}, nil
 	case assignment.FulfillmentUnsourceable:
 		return unsourceableData{id, e.OrderID, e.GroupNo, e.PromiseID, excludedNodes(e.ExcludedNodes), e.Reason}, nil
-	case assignment.FulfillmentCancelled:
-		return cancelledData{id, e.OrderID, e.GroupNo, e.Reason}, nil
-	case assignment.FulfillmentCancelRefused:
-		return cancelledData{id, e.OrderID, e.GroupNo, e.Reason}, nil
+	case assignment.FulfillmentCancelled, assignment.FulfillmentCancelRefused, assignment.FulfillmentCancelRequested:
+		return cancelPayload(ev)
 	case assignment.FulfillmentConstraintRevised:
 		return revisedData{id, e.RevisionNo, utc(e.DeliverByLatest)}, nil
 	case policy.SourcingPolicyPublished:

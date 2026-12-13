@@ -44,6 +44,11 @@ type AssignmentRepository interface {
 	// id, at most limit (the candidates of a merge, ADR 0015). An empty key
 	// matches nothing.
 	QueuedByKey(ctx context.Context, key string, excludeID assignment.ID, limit int) ([]*assignment.Assignment, error)
+	// CancelRequestsDue returns the ids of RELEASED assignments whose cancel
+	// request is still pending and was made at or before requestedBefore,
+	// ordered by the request instant then id, at most limit (the stale requests
+	// the sweep answers, ADR 0023).
+	CancelRequestsDue(ctx context.Context, requestedBefore time.Time, limit int) ([]assignment.ID, error)
 	// Save persists the assignment under the concurrency rule of the package
 	// comment. A second assignment of the same (orderId, groupNo) is
 	// ErrDuplicateGroup.

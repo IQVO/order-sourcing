@@ -129,6 +129,10 @@ func buildServices(pool *pgxpool.Pool, readiness *inboundhttp.Readiness, metrics
 		Inbox: postgres.NewInbox(pool), UoW: postgres.NewUnitOfWork(pool), Clock: clock.System{}, IDs: ids.UUID{},
 		Metrics: metrics, Policies: postgres.NewPolicyRepository(pool), PolicyMetrics: policyMetrics, ConsolidationMetrics: consolidationMetrics,
 	}
+	// run refused an invalid value before; a test bench falls back to the defaults.
+	if handshake, err := loadCancelHandshake(os.Getenv); err == nil {
+		handshake.apply(&deps)
+	}
 	reoptimise := usecases.NewReoptimiseAssignment(deps)
 	queries := usecases.NewQueries(assignments)
 	policies := usecases.NewSourcingPolicies(deps)
@@ -155,6 +159,9 @@ func run(ctx context.Context) error {
 	groupEnvs := consumerGroupEnvs(inboundkafka.Handlers{})
 	rt, err := loadRuntime(os.Getenv, groupEnvs)
 	if err != nil {
+		return err
+	}
+	if _, err := loadCancelHandshake(os.Getenv); err != nil {
 		return err
 	}
 
