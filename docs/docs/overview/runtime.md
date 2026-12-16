@@ -33,8 +33,8 @@ Source: `cmd/api/main.go`, `cmd/mcp/main.go`, `cmd/a2a/main.go`.
    process exits with `run migrations (after 5 attempts): ...` or `ping postgres (after 5 attempts): ...`.
 4. Build the `/readyz` gate (Postgres ping and a Kafka broker metadata request), register the business counter, wire the
    use cases.
-5. Start the nine consumers, the outbox relay and the queue sweep (none dials at construction; a broker that is down only
-   makes passes fail until it is back), then serve HTTP.
+5. Start the nine consumers, the outbox relay and the queue sweep (none dials or joins its group at construction: each consumer
+   waits for its topic to exist before building its reader, ADR 0025; a broker that is down only makes passes fail until it is back), then serve HTTP.
 
 `cmd/mcp` and `cmd/a2a` do the same for Postgres only (telemetry, migrations with retry, pool, ping) and then serve. They run the
 idempotent migrations too, so either can boot against an empty database before `cmd/api` has; the golang-migrate advisory lock

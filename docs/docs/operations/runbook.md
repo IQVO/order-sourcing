@@ -193,8 +193,10 @@ Symptom-by-symptom tables are in [Troubleshooting](/docs/operations/troubleshoot
   already in `outbox_events` wait.
 - **Kafka unreachable**: `/readyz` 503 naming `kafka`, writes are still accepted and queued in `outbox_events`, the relay retries
   every interval. Restore Kafka and the outbox drains by itself.
-- **A sibling has never produced**: its topic does not exist yet, its consumer retries with only logs. Retries at boot are expected
-  until every sibling has produced once.
+- **A sibling has never produced**: its topic does not exist yet, so its consumer has not joined its group (ADR 0025): it polls the
+  broker metadata (backoff 250 ms to 5 s, no limit) and logs `consumed topics do not exist yet; the consumer group has not joined`
+  at most every ~10 s. It joins by itself once the topic exists; no restart or manual first event is needed. `cmd/os-projector`
+  waits for both of its own topics.
 
 ## Routine procedures
 

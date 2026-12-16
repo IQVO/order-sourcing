@@ -97,10 +97,10 @@ func TestSkipWarnInterval(t *testing.T) {
 
 func TestNewAnalyticsConsumerWiring(t *testing.T) {
 	c := NewAnalyticsConsumer([]string{"localhost:1"}, OwnTopics(), AnalyticsDLQTopic, "group-x", &fakeProjection{}, nil)
-	if c.Topic != OwnEventsTopic || c.DLQTopic != AnalyticsDLQTopic || c.Reader == nil || c.DLQ == nil || c.Logger == nil {
+	if c.Topic != OwnEventsTopic || c.DLQTopic != AnalyticsDLQTopic || c.Reader != nil || c.DLQ == nil || c.Logger == nil {
 		t.Fatalf("consumer = %+v", c)
 	}
-	cfg := c.Reader.(*kafkago.Reader).Config()
+	cfg := c.reader.cfg
 	if cfg.GroupID != "group-x" || cfg.Topic != "" || !reflect.DeepEqual(cfg.GroupTopics, []string{OwnEventsTopic, OwnAnalyticsTopic}) || cfg.CommitInterval != 0 {
 		t.Fatalf("reader config = group %q topic %q topics %v commit %v", cfg.GroupID, cfg.Topic, cfg.GroupTopics, cfg.CommitInterval)
 	}
