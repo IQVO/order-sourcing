@@ -131,6 +131,16 @@ func TestRouterRequestLogLevelFollowsTheStatus(t *testing.T) {
 	}
 }
 
+func TestRouterDoesNotTraceProbes(t *testing.T) {
+	recorder := recordSpans(t)
+
+	serveLogged(&fakeUC{}, &bytes.Buffer{}, http.MethodGet, "/healthz")
+
+	if spans := recorder.Ended(); len(spans) != 0 {
+		t.Errorf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}
+
 func TestRouterDoesNotLogProbes(t *testing.T) {
 	var buf bytes.Buffer
 	h := (&Server{Readiness: NewReadiness(DefaultReadinessTTL, DefaultReadinessTimeout), Logger: slog.New(slog.NewJSONHandler(&buf, nil))}).Handler()

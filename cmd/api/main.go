@@ -118,9 +118,10 @@ type services struct {
 // buildServices wires the adapters and use cases; metrics (nil = none) is the
 // business-counter port the queueing use case reports to and policyMetrics
 // (nil = none) the one of the sourcing policy (ADR 0014) and consolidationMetrics
-// (nil = none) the one of the carrier and follower consolidation (ADR 0015).
+// (nil = none) the one of the carrier and follower consolidation (ADR 0015) and
+// cancelAnswerMetrics (nil = none) the one of the vendor cancel answers (ADR 0024).
 func buildServices(pool *pgxpool.Pool, readiness *inboundhttp.Readiness, metrics ports.SourcingMetrics, policyMetrics ports.PolicyMetrics,
-	consolidationMetrics ports.ConsolidationMetrics,
+	consolidationMetrics ports.ConsolidationMetrics, cancelAnswerMetrics ports.CancelAnswerMetrics,
 ) services {
 	outbox := postgres.NewOutbox(pool, outboundkafka.Encoder{})
 	assignments := postgres.NewAssignmentRepository(pool)
@@ -128,6 +129,11 @@ func buildServices(pool *pgxpool.Pool, readiness *inboundhttp.Readiness, metrics
 		Assignments: assignments, ReadModels: postgres.NewReadModels(pool), World: postgres.NewWorldReader(pool), Outbox: outbox,
 		Inbox: postgres.NewInbox(pool), UoW: postgres.NewUnitOfWork(pool), Clock: clock.System{}, IDs: ids.UUID{},
 		Metrics: metrics, Policies: postgres.NewPolicyRepository(pool), PolicyMetrics: policyMetrics, ConsolidationMetrics: consolidationMetrics,
+		CancelAnswerMetrics: cancelAnswerMetrics,
+	}
+	// run refused an invalid value before; a test bench falls back to the defaults.
+	if handshake, err := loadCancelHandshake(os.Getenv); err == nil {
+		handshake.apply(&deps)
 	}
 	reoptimise := usecases.NewReoptimiseAssignment(deps)
 	queries := usecases.NewQueries(assignments)
@@ -136,7 +142,8 @@ func buildServices(pool *pgxpool.Pool, readiness *inboundhttp.Readiness, metrics
 		pool: pool, outbox: outbox, deps: deps,
 		handlers: inboundkafka.Handlers{UC: inboundkafka.UseCases{
 			Queue: usecases.NewQueueAssignment(deps), Cancel: usecases.NewCancelAssignment(deps), Revise: usecases.NewApplyRevisedPromise(deps),
-			Refusal: usecases.NewHandleNodeRefusal(deps), Lock: usecases.NewLockAssignment(deps), Ship: usecases.NewMarkShipped(deps),
+			Refusal: usecases.NewHandleNodeRefusal(deps), Lock: usecases.NewLockAssignment(deps), CancelReply: usecases.NewAnswerCancelRequest(deps),
+			Ship:    usecases.NewMarkShipped(deps),
 			Deliver: usecases.NewMarkDelivered(deps), PickupMoved: usecases.NewRecordPickupMoved(deps), Processed: usecases.NewRecordProcessed(deps),
 			Project: usecases.NewProjector(deps),
 		}},
@@ -155,6 +162,9 @@ func run(ctx context.Context) error {
 	groupEnvs := consumerGroupEnvs(inboundkafka.Handlers{})
 	rt, err := loadRuntime(os.Getenv, groupEnvs)
 	if err != nil {
+		return err
+	}
+	if _, err := loadCancelHandshake(os.Getenv); err != nil {
 		return err
 	}
 
@@ -200,7 +210,11 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	svc := buildServices(pool, readiness, sourcingMetrics, policyMetrics, consolidationMetrics)
+	cancelAnswerMetrics, err := telemetry.NewCancelAnswerMetrics()
+	if err != nil {
+		return err
+	}
+	svc := buildServices(pool, readiness, sourcingMetrics, policyMetrics, consolidationMetrics, cancelAnswerMetrics)
 	svc.server.Logger, svc.server.ServiceName = logger, tel.serviceName
 	httpServer := &http.Server{
 		Addr: getenv("HTTP_ADDR", ":8080"), Handler: svc.server.Handler(), ReadHeaderTimeout: serviceReadHeaderTimeout,

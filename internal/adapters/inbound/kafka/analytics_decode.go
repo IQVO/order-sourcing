@@ -36,6 +36,8 @@ func acknowledgedTypes() map[string]bool {
 		"FulfillmentDelivered", "FulfillmentCancelled", "FulfillmentCancelRefused", "FulfillmentConstraintRevised",
 		// The consolidation facts (ADR 0015): the packages-per-order reports are a later slice.
 		"FulfillmentReleaseWithdrawn", "AssignmentsConsolidated", "AssignmentsDeconsolidated",
+		// The vendor cancel handshake request (ADR 0023): no report needs it.
+		"FulfillmentCancelRequested",
 	} {
 		out[cloudevents.Type(entityAssignment, name)] = true
 	}
@@ -65,6 +67,10 @@ type analyticsData struct {
 	DecidedAt           time.Time `json:"decidedAt"`
 	// CarrierAssignmentID is set on the fact of a follower of a merged release (ADR 0015).
 	CarrierAssignmentID string `json:"carrierAssignmentId"`
+	// PolicyVersion and EffectiveCostCents are optional (ADR 0014 point 7); the
+	// regional report slices on them (ADR 0020).
+	PolicyVersion      *int   `json:"policyVersion"`
+	EffectiveCostCents *int64 `json:"effectiveCostCents"`
 }
 
 // followerCost is the estimate a decision adds to the cost totals. A merged
@@ -102,6 +108,7 @@ func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 			ReleaseNo: d.ReleaseNo, NodeID: d.NodeID, NodeRegionID: d.NodeRegionID, DestinationRegionID: d.DestinationRegionID,
 			InRegion: d.InRegion, Legs: d.Legs, EstimatedCostCents: followerCost(d), CostComplete: d.CostComplete,
 			Units: d.Units, CandidateCount: d.CandidateCount, CarrierAssignmentID: d.CarrierAssignmentID,
+			PolicyVersion: d.PolicyVersion, EffectiveCostCents: d.EffectiveCostCents,
 		}
 	}
 	if err := e.Validate(); err != nil {

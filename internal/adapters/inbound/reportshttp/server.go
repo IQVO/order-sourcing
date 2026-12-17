@@ -1,6 +1,6 @@
 // Package reportshttp is the read-only REST inbound adapter of the analytics
 // read side (ADR 0013): GET /reports/sourcing-mix, /reports/order-splits,
-// /reports/cost-to-serve and /reports/freshness over a report.Reader, plus
+// /reports/cost-to-serve, /reports/regional-steering and /reports/freshness over a report.Reader, plus
 // /healthz and /readyz. It is served by cmd/os-reports, never by cmd/api. Every error is an RFC 9457
 // problem; there is no auth (fleet decision 2026-09-11) and no write route.
 package reportshttp
@@ -37,6 +37,9 @@ type Pinger interface {
 // Server holds the reader the report handlers call.
 type Server struct {
 	Reader report.Reader
+	// Targets are the in-region share targets of the regional steering report
+	// (ADR 0020); the zero value draws no target line.
+	Targets report.Targets
 	// Ping checks the analytical database for /readyz; nil means always ready.
 	Ping Pinger
 	// Now is the clock of the default range and the freshness lag
@@ -66,8 +69,22 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 	}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(otelchimetric.NewServerRequestDuration(otelchimetric.NewBaseConfig(serviceName)))
+	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
+	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
+	// traces free of health-check noise.
+	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r),
+		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
+	requestDuration := otelchimetric.NewServerRequestDuration(otelchimetric.NewBaseConfig(serviceName))
+	r.Use(func(next http.Handler) http.Handler {
+		instrumented := requestDuration(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path == "/healthz" {
+				next.ServeHTTP(w, req)
+				return
+			}
+			instrumented.ServeHTTP(w, req)
+		})
+	})
 	r.Use(requestlog.RequestLogger(logger))
 	r.Use(middleware.Recoverer)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
@@ -79,6 +96,7 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 	r.Get("/reports/sourcing-mix", s.handleSourcingMix)
 	r.Get("/reports/order-splits", s.handleOrderSplits)
 	r.Get("/reports/cost-to-serve", s.handleCostToServe)
+	r.Get("/reports/regional-steering", s.handleRegionalSteering)
 	r.Get("/reports/freshness", s.handleFreshness)
 	return r
 }

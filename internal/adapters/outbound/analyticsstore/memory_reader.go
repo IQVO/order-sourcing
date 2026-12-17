@@ -28,9 +28,9 @@ func (m *MemoryStore) SourcingMix(_ context.Context, r report.Range) ([]report.M
 			row.Reassignments++
 		}
 	}
-	for _, at := range m.unsourceable {
-		if inRange(r, at) {
-			dayOf(days, utcDay(at), newDay).Unsourceable++
+	for _, u := range m.unsourceable {
+		if inRange(r, u.at) {
+			dayOf(days, utcDay(u.at), newDay).Unsourceable++
 		}
 	}
 	return sortedDays(days, func(d report.MixDay) time.Time { return d.Day }), nil

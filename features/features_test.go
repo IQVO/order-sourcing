@@ -52,4 +52,5 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	registerConsolidationSteps(sc, w)
 	registerRulesSteps(sc, w)
 	registerSplitShipmentSteps(sc, w)
+	registerCancelHandshakeSteps(sc, w)
 }

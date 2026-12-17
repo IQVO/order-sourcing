@@ -30,7 +30,7 @@ var _ ports.AssignmentRepository = (*AssignmentRepository)(nil)
 const assignmentColumns = `assignment_id, order_id, group_no, destination_postal_prefix, promise_id, tier, deliver_by_latest,
 	witness_node_id, revision_no, lines, state, candidate, release_at, releases, excluded_nodes, version, queued_at, updated_at,
 	locked_at, lock_reason, pickup_departure_id, tracking_numbers, shipped_at, delivered, delivered_at, cancel_reason,
-	deliver_by_earliest, consolidation_key, consolidated_into, members`
+	deliver_by_earliest, consolidation_key, consolidated_into, members, cancel_request_reason, cancel_requested_at, cancel_answered`
 
 // jsonb shapes (private: the domain structs carry no tags).
 
@@ -166,7 +166,8 @@ func (r *AssignmentRepository) Save(ctx context.Context, a *assignment.Assignmen
 		s.Promise.WitnessNodeID, s.Promise.RevisionNo, e.lines, string(s.State), nullBytes(e.candidate), nullTime(s.ReleaseAt), e.releases, e.excluded,
 		s.Version, s.QueuedAt.UTC(), s.UpdatedAt.UTC(), nullTime(s.LockedAt), s.LockReason, s.PickupDepartureID, e.tracking,
 		nullTime(s.ShippedAt), e.delivered, nullTime(s.DeliveredAt), s.CancelReason,
-		nullTime(s.Promise.DeliverByEarliest), s.ConsolidationKey, string(s.ConsolidatedInto), e.members, a.CurrentNodeID(),
+		nullTime(s.Promise.DeliverByEarliest), s.ConsolidationKey, string(s.ConsolidatedInto), e.members,
+		s.CancelRequest.Reason, nullTime(s.CancelRequest.RequestedAt), s.CancelRequest.Answered, a.CurrentNodeID(),
 	}
 	return inTx(ctx, r.pool, func(q querier) error {
 		if s.Version == 1 {
@@ -176,7 +177,8 @@ func (r *AssignmentRepository) Save(ctx context.Context, a *assignment.Assignmen
 			deliver_by_latest=$7, witness_node_id=$8, revision_no=$9, lines=$10, state=$11, candidate=$12, release_at=$13, releases=$14,
 			excluded_nodes=$15, version=$16, queued_at=$17, updated_at=$18, locked_at=$19, lock_reason=$20, pickup_departure_id=$21,
 			tracking_numbers=$22, shipped_at=$23, delivered=$24, delivered_at=$25, cancel_reason=$26, deliver_by_earliest=$27,
-			consolidation_key=$28, consolidated_into=$29, members=$30, node_id=$31
+			consolidation_key=$28, consolidated_into=$29, members=$30, cancel_request_reason=$31, cancel_requested_at=$32,
+			cancel_answered=$33, node_id=$34
 			WHERE assignment_id=$1 AND version=$16-1`, args...)
 		if err != nil {
 			return fmt.Errorf("update assignment %s: %w", s.ID, err)
@@ -197,7 +199,7 @@ func nullBytes(b []byte) any {
 
 func insertAssignment(ctx context.Context, q querier, args []any) error {
 	_, err := q.Exec(ctx, `INSERT INTO assignments (`+assignmentColumns+`, node_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)`, args...)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)`, args...)
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" {
 		if pg.ConstraintName == "assignments_order_group_key" {
@@ -218,13 +220,14 @@ func scanAssignment(row pgx.Row) (*assignment.Assignment, error) {
 		lines, candidate, releases, excluded, tracking, deliveredB []byte
 		membersB                                                   []byte
 		releaseAt, lockedAt, shippedAt, deliveredAt, earliest      *time.Time
+		cancelRequestedAt                                          *time.Time
 		deliverBy, queuedAt, updatedAt                             time.Time
 		into                                                       string
 	)
 	err := row.Scan(&id, &s.OrderID, &s.GroupNo, &s.DestinationPostalPrefix, &s.Promise.PromiseID, &tier, &deliverBy,
 		&s.Promise.WitnessNodeID, &s.Promise.RevisionNo, &lines, &state, &candidate, &releaseAt, &releases, &excluded, &s.Version,
 		&queuedAt, &updatedAt, &lockedAt, &s.LockReason, &s.PickupDepartureID, &tracking, &shippedAt, &deliveredB, &deliveredAt, &s.CancelReason,
-		&earliest, &s.ConsolidationKey, &into, &membersB)
+		&earliest, &s.ConsolidationKey, &into, &membersB, &s.CancelRequest.Reason, &cancelRequestedAt, &s.CancelRequest.Answered)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ports.ErrNotFound
 	}
@@ -234,6 +237,7 @@ func scanAssignment(row pgx.Row) (*assignment.Assignment, error) {
 	s.ID, s.State = assignment.ID(id), assignment.State(state)
 	s.Promise.Tier, s.Promise.DeliverByLatest = assignment.Tier(tier), deliverBy.UTC()
 	s.Promise.DeliverByEarliest, s.ConsolidatedInto = orZero(earliest), assignment.ID(into)
+	s.CancelRequest.RequestedAt = orZero(cancelRequestedAt)
 	s.QueuedAt, s.UpdatedAt = queuedAt.UTC(), updatedAt.UTC()
 	s.ReleaseAt, s.LockedAt, s.ShippedAt, s.DeliveredAt = orZero(releaseAt), orZero(lockedAt), orZero(shippedAt), orZero(deliveredAt)
 	if err := decode(&s, lines, candidate, releases, excluded, tracking, deliveredB); err != nil {

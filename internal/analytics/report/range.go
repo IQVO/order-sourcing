@@ -43,7 +43,7 @@ var (
 	ErrInvalidTo      = errors.New("to must be a date (YYYY-MM-DD)")
 	ErrInvertedRange  = errors.New("from must not be after to")
 	ErrRangeTooLarge  = errors.New("the range must not exceed 366 days")
-	errParameterKinds = []error{ErrInvalidFrom, ErrInvalidTo, ErrInvertedRange, ErrRangeTooLarge}
+	errParameterKinds = []error{ErrInvalidFrom, ErrInvalidTo, ErrInvertedRange, ErrRangeTooLarge, ErrInvalidBucket}
 )
 
 // IsParameterError reports whether err is one of the range errors above (a

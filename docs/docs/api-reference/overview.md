@@ -76,10 +76,13 @@ A skill request is the first message part, a data part (or a text part holding t
 `{"skill": "<id>", "arguments": {...}}`. Unknown fields are rejected on purpose, so a misspelt filter never silently widens the
 answer.
 
-| Skill id | Arguments | Same read as |
-| --- | --- | --- |
-| `find_assignments` | optional `state`, `nodeId`, `orderId`, `limit` (1 to 500, default 100) | `GET /assignments`, MCP `list_assignments` |
-| `assignment_detail` | `assignmentId` (required) | `GET /assignments/{id}`, MCP `get_assignment` |
+| Skill id | Arguments | Authority | Same read as |
+| --- | --- | --- | --- |
+| `find_assignments` | optional `state`, `nodeId`, `orderId`, `limit` (1 to 500, default 100) | L1 | `GET /assignments`, MCP `list_assignments` |
+| `assignment_detail` | `assignmentId` (required) | L1 | `GET /assignments/{id}`, MCP `get_assignment` |
+
+Every skill carries the tag `authority:L<n>` on the Agent Card (Agentic Standard AS-1,
+[ADR 0022](/docs/adr/0022-agent-authority-levels-on-every-mcp-tool-and-a2a-skill)); both skills are `authority:L1` reads.
 
 The reply is a message with a data part (`{skill, data}` where `data` holds `assignmentList` or `assignment`, in the REST body
 shape) and a text part with a one-line summary. A failure is answered **in the message** as a problem

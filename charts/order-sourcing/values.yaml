@@ -111,6 +111,13 @@ config:
   # SWEEP_INTERVAL: period of the virtual-queue sweep (Go duration). Empty =
   # not rendered (binary default 15s).
   sweepInterval: ""
+  # VENDOR_CANCEL_HANDSHAKE: pass the cancel of a RELEASED group on to the
+  # vendor and wait for its answer (ADR 0023, on by default since ADR 0024).
+  # Rendered at the binary default; "false" restores the immediate cancel.
+  vendorCancelHandshake: "true"
+  # VENDOR_CANCEL_ANSWER_TTL: how long a cancel request passed on to the vendor
+  # waits before the sweep grants it (Go duration, binary default 15m).
+  vendorCancelAnswerTTL: "15m"
   # SHUTDOWN_DRAIN_DELAY: wait between /readyz flipping to 503 and closing the
   # listener. Always rendered, in whole seconds ("5s", "0s"), because the
   # terminationGracePeriodSeconds guard is computed from it.
@@ -192,6 +199,10 @@ mcp:
   route:
     enabled: false
     path: "/api/mcp/order-sourcing"
+    # Route timeout (HTTPRoute rule timeouts.request). "0s" disables it: Envoy's 15s
+    # default would cut MCP Streamable HTTP responses that stream over SSE.
+    timeouts:
+      request: "0s"
     parentRefs:
       - name: ""
         namespace: ""
@@ -219,7 +230,7 @@ a2a:
   httpAddr: ":8093"                  # A2A_ADDR; its port must equal a2a.service.targetPort (8090 is the mcp port)
   # Absolute URL advertised on the Agent Card (A2A_AGENT_URL, mandatory for the
   # binary). Empty defaults to this release's in-cluster Service DNS
-  # (http://<release>-a2a.<ns>.svc.cluster.local:8093/); set it to the Kong
+  # (http://<release>-a2a.<ns>.svc.cluster.local:8093/); set it to the Agent Router
   # URL when the agent must be reachable off-cluster.
   agentUrl: ""
   # SERVICE_VERSION reported at boot and on the card; empty = the image tag
@@ -238,6 +249,10 @@ a2a:
   route:
     enabled: false
     path: "/api/a2a/order-sourcing"
+    # Route timeout (HTTPRoute rule timeouts.request). "0s" disables it: Envoy's 15s
+    # default would cut long A2A calls and streamed (SSE) responses.
+    timeouts:
+      request: "0s"
     parentRefs:
       - name: ""
         namespace: ""
@@ -330,6 +345,12 @@ analytics:
   reports:
     replicaCount: 1
     httpAddr: ":8092"                   # HTTP_ADDR
+    # IN_REGION_TARGETS (ADR 0020): in-region share target per destination region,
+    # `regionId=bps` pairs (basis points, 0..10000), comma separated, e.g.
+    # "south=7500,north=9000". Empty = no target line. A malformed value stops the pod.
+    inRegionTargets: ""
+    # IN_REGION_TARGET_DEFAULT_BPS: target of the regions not listed and of the network row.
+    inRegionTargetDefaultBps: ""
     service:
       type: ClusterIP
       port: 80

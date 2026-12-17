@@ -120,11 +120,16 @@ func (uc *HandleNodeRefusal) refuseOne(ctx context.Context, a *assignment.Assign
 	if rels := a.Releases(); a.State() == assignment.StateReleased && len(rels) > 0 {
 		extra = append(extra, assignment.ExcludedNode{NodeID: rels[len(rels)-1].NodeID, Reason: string(cmd.Outcome)})
 	}
-	found, err := uc.search(ctx, a, now, extra...)
-	if err != nil {
-		return err
+	var cand *assignment.Candidate
+	var releaseAt time.Time
+	if !a.CancelRequest().Pending() {
+		// A pending cancel request makes the refusal a cancel (ADR 0023): no search.
+		found, err := uc.search(ctx, a, now, extra...)
+		if err != nil {
+			return err
+		}
+		cand, releaseAt = candidateOf(found.best)
 	}
-	cand, releaseAt := candidateOf(found.best)
 	before := a.Version()
 	events, err := a.RefuseRelease(no, cmd.Outcome, cmd.ReasonCode, cand, releaseAt, now)
 	if err != nil {
@@ -162,7 +167,7 @@ func (uc *LockAssignment) Execute(ctx context.Context, cmd LockAssignmentCommand
 		})
 	if errors.Is(err, assignment.ErrReleaseNotPending) {
 		uc.consolidationMetrics().StaleAccept(ctx)
-		slog.WarnContext(ctx, "acceptance for a release that is not pending", "assignmentId", cmd.AssignmentID, "releaseNo", cmd.ReleaseNo)
+		slog.WarnContext(ctx, "acceptance for a release that is not pending", "assignmentId", sanitizeLog(string(cmd.AssignmentID)), "releaseNo", cmd.ReleaseNo)
 	}
 	return v, err
 }

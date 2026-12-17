@@ -1,0 +1,70 @@
+---
+id: get-regional-steering-report
+title: "Regional steering and the weekly KPI baseline, per region"
+description: "One row per bucket and destination region, plus one network row per bucket (destinationRegionId null). A bucket is an ISO week (Monday 00:00 UTC) or a UTC day, over the decidedAt of the decisions; a partial week at the edges of the range is returned whole. The in-region share is inRegionReleases / (inRegionReleases + crossRegionReleases) over every release; targetShare comes from the reports process setting IN_REGION_TARGETS and IN_REGION_TARGET_DEFAULT_BPS (null when none is set) and gapPoints is target minus share in percentage points. Cost is over the LAST decision of each assignment with a complete estimate (as cost-to-serve); inRegionPremiumCentsPerUnit is in-region minus cross-region cost per unit (negative when in-region is cheaper; null unless both exist). policyVersions lists the sourcing policy versions the decisions of the row read, so the effect of a PUT /sourcing-policy can be sliced. Selection bias: at surcharge 0 the cross-region winners are the cheap ones, so a premium measured before a change understates the cost of forcing in-region for the rest. The KPI baseline (ADR 0021): ordersSourced counts the orders whose every group has a decision, on the bucket and region of the order's first decision; singleNodeOrders those released whole from one node (last decision of each assignment); unsourceableOrders the orders declared unsourceable (network row only; null on a region row, a declaration has no region); trailing4wCostPerUnitCents is the same region's cost per unit over the 4 buckets before this one (null unless each has a complete estimate); fastNodeHitRate is always null until the fast-node assortment prerequisites exist. A decision whose destination region is unknown counts in the network row only."
+sidebar_label: "Regional steering and the weekly KPI baseline, per region"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: docs/api-reference/rest/order-sourcing-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Regional steering and the weekly KPI baseline, per region"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/reports/regional-steering"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+One row per bucket and destination region, plus one network row per bucket (destinationRegionId null). A bucket is an ISO week (Monday 00:00 UTC) or a UTC day, over the decidedAt of the decisions; a partial week at the edges of the range is returned whole. The in-region share is inRegionReleases / (inRegionReleases + crossRegionReleases) over every release; targetShare comes from the reports process setting IN_REGION_TARGETS and IN_REGION_TARGET_DEFAULT_BPS (null when none is set) and gapPoints is target minus share in percentage points. Cost is over the LAST decision of each assignment with a complete estimate (as cost-to-serve); inRegionPremiumCentsPerUnit is in-region minus cross-region cost per unit (negative when in-region is cheaper; null unless both exist). policyVersions lists the sourcing policy versions the decisions of the row read, so the effect of a PUT /sourcing-policy can be sliced. Selection bias: at surcharge 0 the cross-region winners are the cheap ones, so a premium measured before a change understates the cost of forcing in-region for the rest. The KPI baseline (ADR 0021): ordersSourced counts the orders whose every group has a decision, on the bucket and region of the order's first decision; singleNodeOrders those released whole from one node (last decision of each assignment); unsourceableOrders the orders declared unsourceable (network row only; null on a region row, a declaration has no region); trailing4wCostPerUnitCents is the same region's cost per unit over the 4 buckets before this one (null unless each has a complete estimate); fastNodeHitRate is always null until the fast-node assortment prerequisites exist. A decision whose destination region is unknown counts in the network row only.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-regional-steering-report.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-regional-steering-report.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-regional-steering-report.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

@@ -84,6 +84,12 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "doc",
+          id: "api-reference/rest/get-regional-steering-report",
+          label: "Regional steering and the weekly KPI baseline, per region",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
           id: "api-reference/rest/get-report-freshness",
           label: "How far the analytics projection is behind",
           className: "api-method get",

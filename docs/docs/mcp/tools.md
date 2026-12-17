@@ -23,12 +23,17 @@ captured session.
 
 ## Tool list
 
-| Tool | Read-only | Idempotent | Open world | Same read as |
-| --- | --- | --- | --- | --- |
-| `list_assignments` | yes (`readOnlyHint`) | yes | no | `GET /assignments`, A2A `find_assignments` |
-| `get_assignment` | yes (`readOnlyHint`) | yes | no | `GET /assignments/{id}`, A2A `assignment_detail` |
+| Tool | Read-only | Idempotent | Open world | Authority | Same read as |
+| --- | --- | --- | --- | --- | --- |
+| `list_assignments` | yes (`readOnlyHint`) | yes | no | L1 | `GET /assignments`, A2A `find_assignments` |
+| `get_assignment` | yes (`readOnlyHint`) | yes | no | L1 | `GET /assignments/{id}`, A2A `assignment_detail` |
 
 Both tools call the same `usecases.Queries` as the REST handlers, so the data, the ordering and the validation are identical.
+
+Every tool declares its agent authority level in `_meta` as `{"com.warehouse/authority": "L1"}` (Agentic Standard AS-1,
+[ADR 0022](/docs/adr/0022-agent-authority-levels-on-every-mcp-tool-and-a2a-skill)): L1 reads, L2 recommends, L3 writes. Both
+tools are L1. `TestEveryAgentToolDeclaresAuthority` fails the build on a tool without a level or with a level its
+`readOnlyHint` contradicts.
 
 ## `list_assignments`
 

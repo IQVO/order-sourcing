@@ -88,7 +88,7 @@ func Card(cfg Config) *a2a.AgentCard {
 				ID:          skillFindAssignments,
 				Name:        "Find fulfillment assignments",
 				Description: "Lists the fulfillment assignments (one per shipment group of a customer order), ordered by assignmentId ascending, optionally narrowed by state (QUEUED, RELEASED, LOCKED, SHIPPED, DELIVERED, UNSOURCEABLE or CANCELLED), orderId and nodeId (the candidate node while QUEUED, the node of the latest release later); filters combine with AND. Each item carries the promise constraint, the lines, the current candidate with its cost and the releaseAt point. limit caps the page, 1..500 (default 100). Read-only.",
-				Tags:        []string{agentName, "assignment", "read"},
+				Tags:        []string{agentName, "assignment", "read", "authority:L1"},
 				InputModes:  []string{mediaTypeJSON},
 				Examples: []string{
 					`{"skill":"find_assignments","arguments":{"orderId":"ord-1"}}`,
@@ -99,7 +99,7 @@ func Card(cfg Config) *a2a.AgentCard {
 				ID:          skillAssignmentDetail,
 				Name:        "Explain one fulfillment assignment",
 				Description: "Reads one fulfillment assignment in full by assignmentId: the promise it must keep (tier, deliverByLatest, witness node), its lines, the current candidate node and path with the cost in cost points, the VirtualQueue release point, the whole release history with each outcome (ACCEPTED, REJECTED, EXPIRED, WITHDRAWN, PENDING), the nodes that were excluded and why, and the lock, shipment and delivery facts once they apply. Answered as a not-found problem for an unknown id. Read-only.",
-				Tags:        []string{agentName, "assignment", "read"},
+				Tags:        []string{agentName, "assignment", "read", "authority:L1"},
 				InputModes:  []string{mediaTypeJSON},
 				Examples: []string{
 					`{"skill":"assignment_detail","arguments":{"assignmentId":"fa-1b4e28ba-2fa1-4d3c-8f6e-0a1b2c3d4e5f"}}`,

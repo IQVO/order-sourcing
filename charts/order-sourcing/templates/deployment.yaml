@@ -64,6 +64,10 @@ spec:
               value: {{ .Values.config.outboxMaxAttempts | quote }}
             - name: SHUTDOWN_DRAIN_DELAY
               value: {{ .Values.config.shutdownDrainDelay | quote }}
+            - name: VENDOR_CANCEL_HANDSHAKE
+              value: {{ .Values.config.vendorCancelHandshake | quote }}
+            - name: VENDOR_CANCEL_ANSWER_TTL
+              value: {{ .Values.config.vendorCancelAnswerTTL | quote }}
             {{- with .Values.config.outboxRelayInterval }}
             - name: OUTBOX_RELAY_INTERVAL
               value: {{ . | quote }}

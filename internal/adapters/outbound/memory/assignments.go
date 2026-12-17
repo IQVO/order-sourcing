@@ -112,6 +112,17 @@ func (r *AssignmentRepository) Queued(ctx context.Context, after assignment.ID, 
 	return firstIDs(queued, limit), nil
 }
 
+// CancelRequestsDue implements ports.AssignmentRepository.
+func (r *AssignmentRepository) CancelRequestsDue(ctx context.Context, requestedBefore time.Time, limit int) ([]assignment.ID, error) {
+	defer r.s.enter(ctx)()
+	due := r.sorted(func(s assignment.Snapshot) bool {
+		return s.State == assignment.StateReleased && s.CancelRequest.Pending() && !s.CancelRequest.RequestedAt.After(requestedBefore)
+	}, func(a, b assignment.Snapshot) int {
+		return cmp.Or(a.CancelRequest.RequestedAt.Compare(b.CancelRequest.RequestedAt), byID(a, b))
+	})
+	return firstIDs(due, limit), nil
+}
+
 // QueuedByKey implements ports.AssignmentRepository.
 func (r *AssignmentRepository) QueuedByKey(ctx context.Context, key string, excludeID assignment.ID, limit int) ([]*assignment.Assignment, error) {
 	defer r.s.enter(ctx)()
