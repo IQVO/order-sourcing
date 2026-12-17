@@ -38,3 +38,4 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0022](./0022-agent-authority-levels-on-every-mcp-tool-and-a2a-skill.md) | Agent authority levels on every MCP tool and A2A skill (AS-1) | Accepted (2026-12-06) |
 | [0023](./0023-cancel-request-passed-on-to-the-vendor.md) | Cancel request passed on to the vendor of a released group | Accepted (2026-12-12), amended by 0024 |
 | [0024](./0024-vendor-cancel-answers-consumed-handshake-on-by-default.md) | The vendor's cancel answers are consumed; the cancel handshake is on by default | Accepted (2026-12-13) |
+| [0025](./0025-consumer-groups-wait-for-their-topics-before-joining.md) | Consumer groups wait for their topics before joining (the projector waits for both of its topics) | Accepted (2026-12-15) |

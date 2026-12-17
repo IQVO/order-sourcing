@@ -62,7 +62,7 @@ value is set), then `<TOPIC>_CONSUMER_GROUP is required: ...` for the first of t
 
 Start a throwaway database and use your Kafka for the broker. The service never creates topics through an admin API: the broker
 auto-creates `retailnetwork.order-sourcing.events` and `retailnetwork.order-sourcing.analytics` on the relay's first write, and
-each consumed topic exists once its producer has published (a broker with auto-creation switched off needs them created by hand).
+each consumed topic exists once its producer has published (a consumer waits for its topic before joining its group, ADR 0025; a broker with auto-creation switched off needs the topics created by hand).
 
 ```bash
 docker run -d --rm --name os-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=os \
