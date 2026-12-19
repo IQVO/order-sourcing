@@ -2,10 +2,13 @@ package mcp
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/claudioed/order-sourcing/internal/application/ports"
 	"github.com/claudioed/order-sourcing/internal/application/repository"
 	"github.com/claudioed/order-sourcing/internal/application/usecases"
 	"github.com/claudioed/order-sourcing/internal/application/views"
@@ -202,7 +205,25 @@ func toAssignment(v views.Assignment) assignmentView {
 
 // --- handlers -----------------------------------------------------------------
 
+// hasNUL reports whether any value carries U+0000. PostgreSQL text cannot hold
+// it and a statement that carries one aborts the surrounding transaction
+// (SQLSTATE 22021), so it is refused before it reaches a repository, as the
+// REST adapter's rejectNUL and the A2A skills do.
+func hasNUL(values ...string) bool {
+	for _, v := range values {
+		if strings.ContainsRune(v, 0) {
+			return true
+		}
+	}
+	return false
+}
+
 func (d Deps) listAssignments(ctx context.Context, in listAssignmentsInput) (assignmentListView, error) {
+	// REST answers a NUL in the query string 400; the tool has no 400, so it is the
+	// validation-failed of a bad filter.
+	if hasNUL(in.State, in.NodeID, in.OrderID) {
+		return assignmentListView{}, mapError(ctx, shared.Invalid("a NUL character (U+0000) is not allowed in state, nodeId or orderId"))
+	}
 	if in.Limit < 0 || in.Limit > repository.MaxLimit {
 		return assignmentListView{}, mapError(ctx, shared.Invalid("limit must be between 1 and %d", repository.MaxLimit))
 	}
@@ -220,6 +241,10 @@ func (d Deps) listAssignments(ctx context.Context, in listAssignmentsInput) (ass
 }
 
 func (d Deps) getAssignment(ctx context.Context, in assignmentIDInput) (assignmentView, error) {
+	// REST answers a NUL in the URL path 404: no such assignment can exist.
+	if hasNUL(in.AssignmentID) {
+		return assignmentView{}, mapError(ctx, fmt.Errorf("%w: no assignment matches the requested assignmentId", ports.ErrNotFound))
+	}
 	v, err := d.Queries.GetAssignment(ctx, assignment.ID(in.AssignmentID))
 	if err != nil {
 		return assignmentView{}, mapError(ctx, err)

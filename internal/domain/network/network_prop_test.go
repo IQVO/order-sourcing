@@ -98,6 +98,38 @@ func TestRetiredIsFinalProp(t *testing.T) {
 	})
 }
 
+// TestRetiredIsOrderIndependentProp: RETIRED is final (ADR 0003), so a RETIRED event ends the row as RETIRED
+// in every arrival order, also when it is older than an ACTIVE/SUSPENDED event that arrived first, and
+// the row is the same whatever the order (the earliest RETIRED instant is kept).
+func TestRetiredIsOrderIndependentProp(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		var events []pbtStat
+		for _, m := range rapid.SliceOfNDistinct(rapid.IntRange(1, 200), 2, 6, func(i int) int { return i }).Draw(t, "minutes") {
+			events = append(events, pbtStat{rapid.SampledFrom([]string{StatusActive, StatusSuspended, StatusRetired}).Draw(t, "status"), pbtBase.Add(time.Duration(m) * time.Minute)})
+		}
+		apply := func(in []pbtStat) Node {
+			var n Node
+			for _, s := range in {
+				n.ApplyStatus(s.status, s.at)
+			}
+			return n
+		}
+		want := apply(events)
+		if got := apply(pbtShuffled(t, events)); got != want {
+			t.Fatalf("statuses in another order ended on %+v, want %+v", got, want)
+		}
+		var firstRetired *pbtStat
+		for i, e := range events {
+			if e.status == StatusRetired && (firstRetired == nil || e.at.Before(firstRetired.at)) {
+				firstRetired = &events[i]
+			}
+		}
+		if firstRetired != nil && (want.Status != StatusRetired || !want.StatusAt.Equal(firstRetired.at)) {
+			t.Fatalf("a RETIRED event did not win: %+v, earliest RETIRED %+v", want, *firstRetired)
+		}
+	})
+}
+
 // TestScheduleAndCapacityCommuteProp: a departure's or wave's schedule and capacity events arrive in any
 // order and end in the same remaining capacity; a cancelled row stays cancelled when its schedule arrives;
 // a wave's declared cost survives a schedule that arrives after it.

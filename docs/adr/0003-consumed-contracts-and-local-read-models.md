@@ -36,7 +36,10 @@ never reserving or deciding anything:
 - `NodeProfileView` (`rm_nodes`): type, subtype, operator, region, status,
   handling time, sort dwell, profile revision. A profile with a lower
   `profileRevision` is ignored; a status event older than the stored status
-  instant is ignored; `RETIRED` is final.
+  instant is ignored; `RETIRED` is final: a `RETIRED` event wins over any other
+  status whatever its instant (an older `RETIRED` that arrives after a newer
+  `ACTIVE` still retires the node; of two `RETIRED` events the earliest instant is
+  kept), so the row does not depend on the arrival order.
 - `NetworkGraphView` (`rm_lanes`, `rm_departures`, `rm_waves`, `rm_service_areas`,
   `rm_regions`): upsert by id; `ServiceAreaAssigned` keeps the newer
   `assignmentVersion`; a capacity event for an unknown departure or wave

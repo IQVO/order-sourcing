@@ -58,8 +58,9 @@ func (a *Assignment) lock(rel *Release, merged []ID, acceptedAt, now time.Time) 
 	}}
 }
 
-// MarkShipped records the vendor's shipment (LOCKED to SHIPPED). A repeat on a
-// SHIPPED or DELIVERED assignment returns no events.
+// MarkShipped records the vendor's shipment (LOCKED to SHIPPED). The tracking
+// numbers are 1 to MaxTrackingNos distinct values (a repeated number is
+// ErrValidation). A repeat on a SHIPPED or DELIVERED assignment returns no events.
 func (a *Assignment) MarkShipped(trackingNumbers []string, shippedAt, now time.Time) ([]shared.Event, error) {
 	switch a.state {
 	case StateShipped, StateDelivered:
@@ -71,10 +72,17 @@ func (a *Assignment) MarkShipped(trackingNumbers []string, shippedAt, now time.T
 	if len(trackingNumbers) < 1 || len(trackingNumbers) > MaxTrackingNos {
 		return nil, shared.Invalid("a shipment has 1 to %d tracking numbers", MaxTrackingNos)
 	}
+	seen := make(map[string]struct{}, len(trackingNumbers))
 	for _, t := range trackingNumbers {
 		if !shared.ValidTextN(t, MaxTrackingLen) {
 			return nil, shared.Invalid("tracking number %q is not valid", t)
 		}
+		// MarkDelivered remembers each number once (ADR 0002 A8): a repeated
+		// number could never be delivered twice, so the group could never be DELIVERED.
+		if _, dup := seen[t]; dup {
+			return nil, shared.Invalid("tracking number %q is repeated", t)
+		}
+		seen[t] = struct{}{}
 	}
 	a.state = StateShipped
 	a.trackingNumbers = slices.Clone(trackingNumbers)

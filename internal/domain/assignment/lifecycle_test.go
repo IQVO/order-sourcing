@@ -1,6 +1,7 @@
 package assignment
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -100,7 +101,7 @@ func TestMarkShippedErrors(t *testing.T) {
 	a := mustLock(t)
 	many := make([]string, MaxTrackingNos+1)
 	for i := range many {
-		many[i] = "T"
+		many[i] = fmt.Sprintf("T%d", i)
 	}
 	for _, tn := range [][]string{nil, many, {" "}, {strings.Repeat("x", MaxTrackingLen+1)}} {
 		_, err := a.MarkShipped(tn, at(5), at(6))
@@ -113,6 +114,19 @@ func TestMarkShippedErrors(t *testing.T) {
 	b := mustLock(t)
 	if _, err := b.MarkShipped([]string{strings.Repeat("x", MaxTrackingLen)}, at(5), at(6)); err != nil {
 		t.Fatalf("a tracking number of MaxTrackingLen is allowed: %v", err)
+	}
+}
+
+// A repeated tracking number is refused: MarkDelivered remembers each number once, so a group shipped
+// with ["T1","T1"] could never reach DELIVERED (ADR 0002 A8).
+func TestMarkShippedRefusesARepeatedTrackingNumber(t *testing.T) {
+	for _, tn := range [][]string{{"T1", "T1"}, {"T1", "T2", "T1"}} {
+		a := mustLock(t)
+		_, err := a.MarkShipped(tn, at(5), at(6))
+		wantErr(t, err, shared.ErrValidation)
+		if a.State() != StateLocked {
+			t.Fatalf("a refused shipment moved the assignment to %s", a.State())
+		}
 	}
 }
 

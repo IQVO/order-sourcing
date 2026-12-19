@@ -96,7 +96,9 @@ release; the consumer records it and moves on) and wraps `ErrValidation` and
 - **A8** A multi-package group is `DELIVERED` when the LAST of its
   `trackingNumbers` is delivered (contracts-delta E1); each `PackageDelivered`
   is remembered; `deliveredAt` is the last package's. A tracking number that is
-  not on the shipment is `ErrValidation` (logged by the consumer).
+  not on the shipment is `ErrValidation` (logged by the consumer). `MarkShipped`
+  refuses a repeated tracking number (`ErrValidation`): each number is delivered
+  once, so a duplicate would keep the group `SHIPPED` forever.
 - **A9** (G13) `ApplyRevisedPromise` applies in every non-terminal state when
   `revisionNo` is higher than the applied one (else ignored). It replaces
   `deliverByLatest` and `witnessNodeId` when present, resets the node

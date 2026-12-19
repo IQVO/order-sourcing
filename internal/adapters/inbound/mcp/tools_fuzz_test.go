@@ -62,8 +62,8 @@ func fzCall(t *testing.T, s *sdk.ClientSession, name string, args map[string]any
 // FuzzListAssignmentsArguments: list_assignments fails exactly when the state is unknown or the limit is
 // outside 0..500 (validation-failed); otherwise it returns the stored assignments that match every
 // given filter, in id order, capped at the limit (100 when absent). Never a transport error, never an
-// internal-error. A NUL in a filter is not refused by this adapter (REST and A2A do refuse it); with
-// the in-memory store it simply matches nothing, so the oracle skips it (see PBT.md).
+// internal-error. A NUL in a filter is refused as validation-failed before it reaches a repository
+// (REST answers 400, A2A 400; PostgreSQL text cannot hold it).
 func FuzzListAssignmentsArguments(f *testing.F) {
 	f.Add("", "", "", 0)
 	f.Add("QUEUED", "node-a", "ord-1", 1)
@@ -71,15 +71,15 @@ func FuzzListAssignmentsArguments(f *testing.F) {
 	f.Add("queued", "", "", 3)
 	f.Add("", "", "", 501)
 	f.Add("", "", "", -1)
+	f.Add("", "", "ord\x00", 0)
+	f.Add("QUEUED\x00", "", "", 0)
+	f.Add("", "node\x00", "", 0)
 	f.Add("RELEASED", "node-a", "", 100)
 	f.Fuzz(func(t *testing.T, state, node, order string, limit int) {
-		if strings.ContainsRune(state+node+order, 0) {
-			t.Skip("NUL in a filter: not refused by this adapter (documented in PBT.md)")
-		}
 		h, seeds := fzHarness(t)
 		args := fzListArgs(state, node, order, limit)
 		res := fzCall(t, h.session, "list_assignments", args)
-		if (state != "" && !slices.Contains(fzStates, assignment.State(state))) || limit < 0 || limit > repository.MaxLimit {
+		if (state != "" && !slices.Contains(fzStates, assignment.State(state))) || limit < 0 || limit > repository.MaxLimit || strings.ContainsRune(state+node+order, 0) {
 			if !res.IsError || !strings.HasPrefix(text(res), "validation-failed: ") {
 				t.Fatalf("args %v: want validation-failed, got error=%v %q", args, res.IsError, text(res))
 			}
@@ -129,13 +129,10 @@ func fzWantIDs(seeds []fzSeed, state, node, order string, limit int) []string {
 // FuzzGetAssignmentID: get_assignment returns exactly the stored assignment whose id was asked for,
 // and a not-found tool error for every other string; never a transport error and never a panic.
 func FuzzGetAssignmentID(f *testing.F) {
-	for _, s := range []string{"asg-1", "asg-5", "", " ", "ASG-1", " asg-1", "asg-9", "asg-1/../asg-2", "asg-1\n"} {
+	for _, s := range []string{"asg-1", "asg-5", "", " ", "ASG-1", " asg-1", "asg-9", "asg-1/../asg-2", "asg-1\n", "asg-1\x00"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, id string) {
-		if strings.ContainsRune(id, 0) {
-			t.Skip("NUL in the id: not refused by this adapter (documented in PBT.md)")
-		}
 		h, seeds := fzHarness(t)
 		res := fzCall(t, h.session, "get_assignment", map[string]any{"assignmentId": id})
 		if !slices.ContainsFunc(seeds, func(s fzSeed) bool { return s.id == id }) {

@@ -300,3 +300,19 @@ func TestListingKeyIncludesTheOwner(t *testing.T) {
 		t.Fatalf("seller key = %+v", seller.Key())
 	}
 }
+
+// ACTIVE@9 then RETIRED@5 and RETIRED@5 then ACTIVE@9 end on the same row: RETIRED is final.
+func TestOlderRetiredAfterNewerActiveStillRetires(t *testing.T) {
+	t5, t9 := t0.Add(5*time.Minute), t0.Add(9*time.Minute)
+	a := Node{}
+	a.ApplyStatus(StatusActive, t9)
+	b := Node{}
+	b.ApplyStatus(StatusRetired, t5)
+	b.ApplyStatus(StatusActive, t9)
+	if !a.ApplyStatus(StatusRetired, t5) {
+		t.Fatal("an older RETIRED after a newer ACTIVE was ignored")
+	}
+	if a != b || a.Status != StatusRetired || !a.StatusAt.Equal(t5) {
+		t.Fatalf("order-dependent: %+v vs %+v", a, b)
+	}
+}
