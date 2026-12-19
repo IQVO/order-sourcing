@@ -27,9 +27,10 @@ unleash:
     # differs. See HARNESS.md's mutation-testing section for the
     # tagless-switch-under-reports pitfall before assuming a low number
     # means missing tests.
-    # Measured (gremlins v0.6.0, one worker, efficacy / mutant coverage): assignment 100 / 100, sourcing 97.7 / 97.8,
-    # network 100 / 100, shared 100 / 100. The lowest of each, minus a margin, because one file serves every package.
-    # sourcing's two survivors are not test gaps: AckBudget is a constant (gremlins does not instrument constant
-    # declarations) and `w.ID < best.ID` -> `<=` only differs for two waves with the same id and window.
-    efficacy: "95"
-    mutant-coverage: "90"
+    # Plain numbers: gremlins v0.6.0 reads a quoted threshold as 0, so the gate never failed while these were
+    # quoted ("95" / "90"); the values are unchanged. Measured per package (one worker, efficacy / mutant
+    # coverage; MUTATION.md has the full before/after table): assignment, network, policy, shared, sourcing and
+    # internal/analytics/report all sit above 95 / 90. sourcing's survivors are equivalent mutants (MUTATION.md).
+    # The mutation-fast CI job and `make mutation` run every internal/domain/<pkg> plus internal/analytics/report.
+    efficacy: 95
+    mutant-coverage: 90
