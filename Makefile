@@ -21,14 +21,12 @@ COVERAGE_OUT       := coverage.out
 COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...,./internal/analytics/...
 COVERAGE_THRESHOLD := 90
 
-# The fast mutation subset — kept in sync with the `mutation-fast` CI job.
+# The blocking mutation subset — kept in sync with the `mutation-fast` CI job.
 # Thresholds/workers/timeout live in .gremlins.yaml so both use identical
-# settings. Pick your richest, most behaviourally-dense aggregate here —
-# not necessarily the biggest package, the one with the most branching
-# domain logic (see HARNESS.md's mutation-testing section).
-MUTATION_FAST_PKG  := ./internal/domain/assignment
-# Every domain package is mutation-tested (campaign rule 6): `make mutation` and the
-# CI `mutation-fast` job loop over each internal/domain/<pkg>.
+# settings. Every domain package is mutation-tested (campaign rule 6), the
+# class-A aggregate `assignment` included (PBT.md "Model-based coverage"):
+# `make mutation` and the CI `mutation-fast` job loop over each
+# internal/domain/<pkg>, one gremlins run per package (MUTATION.md).
 MUTATION_PKGS      := $(sort $(wildcard internal/domain/*))
 # The pure analytics read-model region (ADR 0013): KPI rules, range rules,
 # percentile, shares. gremlins takes one path per run, so the loop below runs
