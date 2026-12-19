@@ -186,7 +186,7 @@ jobs:
   # ============================================================
   mutation-fast:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -194,14 +194,16 @@ jobs:
           go-version-file: go.mod
       - name: Install gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-      # Every domain package and the pure analytics read model
+      # Every domain package (the class-A aggregate `assignment` included, PBT.md
+      # "Model-based coverage") and the pure analytics read model
       # internal/analytics/report (ADR 0013), one package at a time, exactly
-      # as `make mutation` does.
+      # as `make mutation` does. A package below the .gremlins.yaml thresholds
+      # fails the job.
       - name: Mutation testing (fast subset — every domain package and the analytics read model)
         run: |
           for p in internal/domain/*/ internal/analytics/report/; do
             echo "== gremlins unleash ./$p"
-            gremlins unleash "./$p"
+            gremlins unleash "./$p" || exit 1
           done
 
   mutation:

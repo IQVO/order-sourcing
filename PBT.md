@@ -35,7 +35,13 @@
 | `TestProfileAndStatusAreOrderIndependentProp` | `internal/domain/network` | TestProfileAndStatusAreOrderIndependentProp: the read models are fed by independent topics that arrive in any order (ADR 0003): applying the same node profile revisions, or the same ACTIVE/SUSPENDED status events with distinct ins |
 | `TestRetiredIsFinalProp` | `internal/domain/network` | TestRetiredIsFinalProp: once a node is RETIRED no later status event moves it, and nothing but a newer instant moves an earlier status. |
 | `TestScheduleAndCapacityCommuteProp` | `internal/domain/network` | TestScheduleAndCapacityCommuteProp: a departure's or wave's schedule and capacity events arrive in any order and end in the same remaining capacity; a cancelled row stays cancelled when its schedule arrives; a wave's declared cost |
-| `TestAssignmentLifecycleProp` | `internal/domain/assignment` | TestAssignmentLifecycleProp drives one assignment through random commands with good and bad payloads and checks it against the model: a command is legal only from its documented source states and a refusal carries the documented e |
+| `TestAssignmentLifecycleProp` | `internal/domain/assignment` | Model-based (explicit 5-80 step loop, see "Model-based coverage"): all 18 commands of the FulfillmentAssignment aggregate, merge (carrier and follower) and vendor cancel answers included, with legal and illegal payloads; every verdict (error class via `errors.Is`, no-op, landing state, one version bump), every emitted event (name, nodes, reason, release number, member count, promised latest delivery) and every getter-level fact (candidate, releases and their nodes, exclusions, merge links, cancel request, tracking) is compared with an independent model; refused commands change nothing; `Restore(Snapshot())` round-trips after every step. |
+| `TestAssignmentLifecyclePropCoverage` | `internal/domain/assignment` | Generator coverage of the model above: over 3 x 100 default checks every command ran AND was accepted at least once, and every state, a merged carrier and follower in RELEASED and LOCKED, and a pending cancel request were reached. |
+| `TestAssignmentServiceModelProp` | `internal/application/usecases` | Model-based test of the use cases (QueueAssignment, ReleaseToNode, HandleNodeRefusal, LockAssignment, MarkShipped, MarkDelivered, CancelAssignment, Queries) over the in-memory store: answers, error classes, stored state/version/node/exclusions/releases/tracking, list and get match the model; a replayed CloudEvents id (inbox) answers nothing, changes nothing and publishes nothing; every outbox event, encoded by the real encoder and decoded as CloudEvents 1.0, has the model's name, subject, `type`, `source` and topic. |
+| `TestAssignmentServiceModelPropCoverage` | `internal/application/usecases` | Generator coverage of the service model: every action ran and every non-initial state was reached at 100 default checks. |
+| `TestDeclarationsLatestInstantWinsProp` | `internal/domain/network` | Replay: lane and wave cost/emission declarations and listing availability end on the value of the latest instant in any arrival order (reference oracle: a plain scan), the stored/ignored flag of every apply is the model's, and a replay of the latest declaration changes nothing. |
+| `TestStaticFactsKeepEarlierDeclarationsProp` | `internal/domain/network` | LaneOpened / DeliveryWaveScheduled before or after the declarations (and the close) end in the same row, holding the opened facts and every declaration. |
+| `TestNewerRowsProp` | `internal/domain/network` | ServiceArea replaces a stored row exactly on a higher version; a Scorecard exactly when computed no earlier. |
 | `TestValidIDProp` | `internal/domain/shared` | TestValidIDProp: ValidID accepts exactly the strings of 1..64 bytes from A-Z a-z 0-9 . _ : - that start with a letter or a digit (the documented shape), whatever bytes it is given. |
 | `TestValidTextNProp` | `internal/domain/shared` | TestValidTextNProp: a text built from printable runes, with no space at either end and within the limit is accepted; each way of breaking one rule (empty, blank edge, one rune too long, control character) is refused. |
 | `TestUTCProp` | `internal/domain/shared` | TestUTCProp: UTC keeps the instant, is idempotent and puts every non-zero time in UTC; the zero time stays zero. |
@@ -48,10 +54,37 @@
 | `TestRestoreRefusesWhatPublishCouldNotMakeProp` | `internal/domain/policy` | TestRestoreRefusesWhatPublishCouldNotMakeProp: Restore accepts exactly the snapshots Publish could have produced (levers in range, version in 1..MaxVersion, publishedAt set); everything else is a corrupt row. |
 | `TestParseRangeDefaultsAndLimitsProp` | `internal/analytics/report` | TestParseRangeDefaultsAndLimitsProp: with valid days the range is accepted exactly when from <= to and it spans at most MaxDays days; an omitted bound gives a range DefaultDays long ending on `to` (or today). |
 
+## Model-based coverage
+
+Classes follow the fleet rule (A stateful aggregate -> model-based test; B pure policy -> Hughes properties; C read model -> replay properties; D untrusted decoder -> fuzz; E nothing to test).
+
+| Package | Class | What covers it |
+|---|---|---|
+| `internal/domain/assignment` | A (FulfillmentAssignment, 18 command methods, Snapshot/Restore) | `TestAssignmentLifecycleProp` + `...Coverage` (upgraded, below) |
+| `internal/domain/network` | C (read-model rows merged from sibling events, ADR 0003) | wave-1 order-independence properties + `TestDeclarationsLatestInstantWinsProp`, `TestStaticFactsKeepEarlierDeclarationsProp`, `TestNewerRowsProp` (new) |
+| `internal/domain/policy` | B (`Publish` is a pure next-version function, `Restore` its inverse; no command method mutates a policy) | wave-1 `TestPublishProp`, `TestRestoreRefusesWhatPublishCouldNotMakeProp` |
+| `internal/domain/shared` | B (id/text validators, UTC, event header) | wave-1 `TestValidIDProp`, `TestValidTextNProp`, `TestUTCProp` |
+| `internal/domain/sourcing` | B (pure candidate search, ranking, owner choice, merge) | wave-1 search/ordering/order-independence/exclusion/owner properties; Merge boundary examples (`merge_bounds_test.go`, new) |
+| `internal/application/usecases` | application service | `TestAssignmentServiceModelProp` + `...Coverage` (new) |
+| `internal/analytics/report` | B (range rules, KPI assembly) | wave-1 `TestParseRangeDefaultsAndLimitsProp`, `FuzzParseRange` |
+
+Decoders (class D) are the fuzz targets in the table at the top (A2A, MCP, REST, cursor, Kafka consumers, reports).
+
+Upgrade of the wave-1 aggregate model (`lifecycle_prop_test.go` replaced by `lifecycle_model_{prop,cmds,merge}_test.go`):
+- Commands added: `ReleaseConsolidated`, `ReleaseAsFollower`, `LockFollower`, `Requeue`, `GrantRequestedCancel`, `DenyRequestedCancel` (the group draws a consolidationKey half the time; followers are drawn in any order, with refusable shapes: none, the carrier itself, a duplicate, a bad id, MaxLines + 1 lines, and the accepted MaxLines boundary). The merge guards of the existing commands (`Cancel`/`RequestCancel` refuse a live merge member with `ErrCancelWhileMerged`, `RefuseCancel` answers it, `Lock` refuses a follower, a refused carrier raises `AssignmentsDeconsolidated`) are in the model.
+- Event postconditions: every accepted command's events are compared with the model's list (name plus the fields the model knows), not only their count and version stamp.
+- The model no longer reads the aggregate: the cancel request's instant and reason are the model's own (wave 1 read `CancelRequest().RequestedAt` back).
+- Invariants extended: release nodes, tracking numbers, delivered count, merge links, cancel request, pickup departure after LOCKED.
+- Generator coverage (`TestAssignmentLifecyclePropCoverage`), with an "accepted at least once" counter per command.
+- Shape: an explicit loop of 5-80 steps (not `t.Repeat`) over a menu where "advance" (the next happy-path command with valid payloads, including the vendor's answers and the merge commands) takes half of the draws: with 18 commands a uniform `t.Repeat` reached DELIVERED, a merged lock or the vendor's answers to a pending cancel request in too few runs at rapid's default 100 checks. The coverage test runs three rounds of 100 checks because the cancel answers sit four commands deep (0 misses in 300 repetitions).
+
+Every new property was checked against hand mutations (`go test -overlay`, worktree untouched): 12 aggregate mutations (merge guards of Cancel/RequestCancel/Lock/LockFollower/ReleaseAsFollower, the carrier's withdrawal and deconsolidation events, DenyRequestedCancel's refusal, the revision reason and exclusion reset, Requeue's link reset, the stale-cancel cutoff), 6 network mutations and 5 service mutations (inbox claim, CancelRefused after the lock, the refused node's exclusion in the re-search, the analytics topic) all fail and shrink.
+
 ## Not covered, and why
 
-- Consolidation (merged releases: `ReleaseConsolidated`, `ReleaseAsFollower`, `LockFollower`, `Requeue`, `GrantRequestedCancel`/`DenyRequestedCancel` of followers, `internal/domain/sourcing/consolidate.go`): `TestAssignmentLifecycleProp` models one unmerged assignment. The merge lifecycle spans several aggregates and keeps its example and BDD tests; it is the next property target.
-- `TestAssignmentLifecycleProp` never draws a repeated tracking number (see Observations).
+- Merge across several aggregates (`sourcing.Merge`, the use cases' merged release, lock, dissolution): `TestAssignmentLifecycleProp` models the merge commands on one aggregate (as carrier or as follower), and the service model uses unmerged NEXT_DAY groups. `sourcing.Merge` keeps its example tests (`consolidate_test.go`, `merge_bounds_test.go`) and the use-case merge its example and BDD tests.
+- The service model runs with `CancelHandshake` off (immediate cancel); the handshake (request, vendor answers, sweep) is modelled on the aggregate and keeps its use-case example tests. ReoptimiseAssignment, ApplyRevisedPromise, RecordPickupMoved and the projector are not in the service model (example tests, and the projector's read-model rules are the `network` properties).
+- `TestAssignmentLifecycleProp` never draws a repeated tracking number (see Observations). `LockFollower`'s repeat check (`if ok && last.Outcome == OutcomeAccepted`) cannot be told from `if ok` in any reachable state: a committed follower's last release is always the accepted one.
 - The domain consumers run against the in-memory store and the real use cases with a never-failing dead-letter writer: retry behaviour on a transient repository failure, the inbox claim rollback and a failing DLQ write stay with the existing example tests. The analytics consumer runs against an always-accepting projection fake, so `report.ErrRejected` dead-lettering and transient `Apply` errors stay with `analytics_consumer_test.go`.
 - Postgres-backed behaviour (repositories, outbox relay, idempotency table, projector, SQL report queries): integration tests (testcontainers) cover it. The in-memory store stands in for the repositories in the A2A, MCP and consumer targets.
 - `cmd/*` composition roots and the `outbound/kafka` encoders (golden-file tests cover the envelopes).
@@ -59,6 +92,9 @@
 ## Findings
 
 - Three JSON readers (`decodeStrict` in the A2A adapter, `decodeOptionalJSON` in `http/response.go`, and the body reader in `http/policy.go`) accepted a stray closing bracket (`{}}`): `dec.More()` is false before `}`/`]`. Fixed (the second token must be EOF); regression seeds are in the `Fuzz...Decode...` targets.
+
+- The mutation gate was dead: `.gremlins.yaml` quoted both thresholds (`"95"`, `"90"`), which gremlins v0.6.0 reads as 0. Unquoted (same values); on develop `internal/domain/sourcing` sat at exactly 95.00% efficacy, which the live gate refuses (`<=`). Two Merge boundary tests (`merge_bounds_test.go`) kill the two killable survivors; MUTATION.md has the numbers. No production code changed.
+- The model-based tests found no defect in the aggregate or the use cases: every disagreement during development was in the model and is fixed there.
 
 ## Observations (behaviour left unchanged, for the owner)
 
