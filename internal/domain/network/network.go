@@ -60,8 +60,19 @@ func (n *Node) ApplyProfile(revision, handlingMinutes, sortDwellMinutes int) boo
 }
 
 // ApplyStatus stores ACTIVE, SUSPENDED or RETIRED when at is not older than
-// the stored status instant. RETIRED is final.
+// the stored status instant. RETIRED is final (ADR 0003): once a node is
+// RETIRED no other status replaces it, and a RETIRED event wins over any
+// other status whatever its instant, so the row does not depend on the order
+// the events arrive in (RETIRED@5 then ACTIVE@9 and ACTIVE@9 then RETIRED@5
+// both end RETIRED@5). Of two RETIRED events the earlier instant is kept.
 func (n *Node) ApplyStatus(status string, at time.Time) bool {
+	if status == StatusRetired {
+		if n.Status == StatusRetired && !at.Before(n.StatusAt) {
+			return false
+		}
+		n.Status, n.StatusAt = StatusRetired, at
+		return true
+	}
 	if n.Status == StatusRetired || at.Before(n.StatusAt) || (n.Status == status && n.StatusAt.Equal(at)) {
 		return false
 	}

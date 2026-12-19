@@ -236,15 +236,17 @@ func (h *pbtAssignment) ship(t *rapid.T) {
 	for i := range nos {
 		nos[i] = "trk-" + strconv.Itoa(len(h.tracking)+i+1)
 	}
-	// A repeated number is not drawn: MarkShipped accepts it but the group could then never be fully
-	// delivered (each number is remembered once); see the Observations in PBT.md.
-	switch h.pick(t, "trackingKind", "good", "good", "none", "blank") {
+	// A repeated number is refused: the group could never be fully delivered (each number is
+	// remembered once, ADR 0002 A8).
+	switch h.pick(t, "trackingKind", "good", "good", "none", "blank", "repeat") {
 	case "none":
 		nos = nil
 	case "blank":
 		nos[0] = " "
+	case "repeat":
+		nos = []string{nos[0], nos[0]}
 	}
-	valid := len(nos) >= 1 && !slices.Contains(nos, " ")
+	valid := len(nos) >= 1 && !slices.Contains(nos, " ") && len(slices.Compact(slices.Clone(nos))) == len(nos)
 	now := h.tick(t)
 	var exp pbtExp
 	switch {
