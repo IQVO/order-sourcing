@@ -34,7 +34,7 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0018](./0018-split-shipment-rate-on-the-sourcing-mix-report.md) | the split-shipment rate on the sourcing-mix report (shipment groups per sourced order, bounded 1/2/3/4+; no collection-point counter) | Accepted (2026-11-18) |
 | [0019](./0019-every-problem-type-has-a-replay-class.md) | every problem type has a replay class; a retryable refusal is not stored under its Idempotency-Key | Accepted (2026-11-20) |
 | [0020](./0020-regional-steering-per-region-report-and-target.md) | regional steering: a per-region report (in-region share against a target, cost per unit, in-region premium) and the policy columns on the decision fact | Accepted (2026-12-04) |
-| [0021](./0021-kpi-baseline-v3-on-the-regional-steering-report.md) | KPI baseline v3 on the regional steering report (single-node order share, unsourceable orders, trailing cost line; fast-node hit rate stays null) | Proposed (2026-12-04) |
+| [0021](./0021-kpi-baseline-v3-on-the-regional-steering-report.md) | KPI baseline v3 on the regional steering report (single-node order share, unsourceable orders, trailing cost line; fast-node hit rate stays null) | Accepted (2026-12-04) |
 | [0022](./0022-agent-authority-levels-on-every-mcp-tool-and-a2a-skill.md) | Agent authority levels on every MCP tool and A2A skill (AS-1) | Accepted (2026-12-06) |
 | [0023](./0023-cancel-request-passed-on-to-the-vendor.md) | Cancel request passed on to the vendor of a released group | Accepted (2026-12-12), amended by 0024 |
 | [0024](./0024-vendor-cancel-answers-consumed-handshake-on-by-default.md) | The vendor's cancel answers are consumed; the cancel handshake is on by default | Accepted (2026-12-13) |

@@ -2,10 +2,10 @@
 
 ## Status
 
-Proposed (2026-12-04). Extends ADR 0020 (the regional steering route) and ADR 0013 (the analytics
+Accepted (2026-12-04). Extends ADR 0020 (the regional steering route) and ADR 0013 (the analytics
 read side); the single-node rule sits beside ADR 0018 (shipments per order), it does not replace
 it. Additive: the same route gets more fields. No new route, no integration payload, no
-AsyncAPI document, no OLTP table, no analytical migration and no new setting.
+AsyncAPI document, no OLTP table, no analytical migration and no new setting. Implemented on `develop` (status updated 2026-12-18 from Proposed; see commit d3a1593).
 
 ## Context
 
