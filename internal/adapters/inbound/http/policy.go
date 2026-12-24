@@ -88,7 +88,7 @@ func decodeRequiredJSON(r *http.Request, dest any) error {
 		}
 		return fmt.Errorf("%w: %w", errMalformedRequest, err)
 	}
-	if dec.More() {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return fmt.Errorf("%w: trailing data after the JSON body", errMalformedRequest)
 	}
 	return nil

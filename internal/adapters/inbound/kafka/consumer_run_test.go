@@ -36,17 +36,17 @@ func (d *recordedDLQ) Close() error {
 }
 
 // TestNewConsumerWiresReaderHandlersAndDLQ pins the constructor's wiring: the
-// consumer names itself, reads the topic through a real kafka-go reader (no
-// dial happens at construction), keeps the handlers map and prepares the
-// domain dead-letter writer.
+// consumer names itself, holds the config of the kafka-go reader Run builds
+// after the topic wait (no reader, so no group join, at construction), keeps
+// the handlers map and prepares the domain dead-letter writer.
 func TestNewConsumerWiresReaderHandlersAndDLQ(t *testing.T) {
 	handlers := map[string]HandlerFunc{"some-type": func(context.Context, ce.Event) error { return nil }}
 	c := NewConsumer("orders", []string{"b1:9092"}, "retailnetwork.customer-ordering.events", "group-1", handlers, nil)
 	if c.Name != "orders" || c.Topic != "retailnetwork.customer-ordering.events" {
 		t.Fatalf("consumer = %q %q", c.Name, c.Topic)
 	}
-	if c.Reader == nil {
-		t.Fatal("the consumer must carry a reader")
+	if c.Reader != nil {
+		t.Fatal("the reader is built by Run after the topic wait, never at construction")
 	}
 	if c.DLQ == nil {
 		t.Fatal("the domain consumer must carry a dead-letter writer")
@@ -54,7 +54,7 @@ func TestNewConsumerWiresReaderHandlersAndDLQ(t *testing.T) {
 	if _, ok := c.Handlers["some-type"]; !ok {
 		t.Fatal("the handlers map must be kept as given")
 	}
-	if c.Reader.(*kafkago.Reader).Config().GroupID != "group-1" {
+	if c.reader.cfg.GroupID != "group-1" || c.reader.cfg.Topic != "retailnetwork.customer-ordering.events" {
 		t.Fatal("the group id comes from the caller, never a literal")
 	}
 	if err := c.Close(); err != nil {
