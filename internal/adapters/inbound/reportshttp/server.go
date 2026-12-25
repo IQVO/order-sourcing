@@ -14,11 +14,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/riandyrn/otelchi"
-	otelchimetric "github.com/riandyrn/otelchi/metric"
 
-	"github.com/claudioed/order-sourcing/internal/adapters/inbound/requestlog"
+	"github.com/claudioed/order-sourcing/internal/adapters/httpobs"
 	"github.com/claudioed/order-sourcing/internal/analytics/report"
 )
 
@@ -68,25 +65,7 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 		serviceName = DefaultServiceName
 	}
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID)
-	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
-	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
-	// traces free of health-check noise.
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r),
-		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
-	requestDuration := otelchimetric.NewServerRequestDuration(otelchimetric.NewBaseConfig(serviceName))
-	r.Use(func(next http.Handler) http.Handler {
-		instrumented := requestDuration(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			if req.URL.Path == "/healthz" {
-				next.ServeHTTP(w, req)
-				return
-			}
-			instrumented.ServeHTTP(w, req)
-		})
-	})
-	r.Use(requestlog.RequestLogger(logger))
-	r.Use(middleware.Recoverer)
+	httpobs.UseObservability(r, r, serviceName, logger)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, notFound, "no resource matches the requested path")
 	})

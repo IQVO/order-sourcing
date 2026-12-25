@@ -81,16 +81,29 @@ func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Even
 		return reply(ec, envelope{Problem: problem}, problem.summary())
 	}
 
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
+	skill := spanSkill(req.Skill)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+skill)
 	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	span.SetAttributes(attribute.String("a2a.skill", skill))
 
 	data, problem := run(ctx, deps, req)
 	if problem != nil {
-		span.SetStatus(codes.Error, problem.Detail)
+		// The title, not the detail: a detail can quote the request.
+		span.SetStatus(codes.Error, problem.Title)
 		return reply(ec, envelope{Skill: req.Skill, Problem: problem}, problem.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: data}, data.summary)
+}
+
+// spanSkill bounds the skill id used in telemetry to the advertised ones, so a
+// client-chosen string never becomes a span name.
+func spanSkill(id string) string {
+	switch id {
+	case skillFindAssignments, skillAssignmentDetail:
+		return id
+	default:
+		return "unknown"
+	}
 }
 
 // run dispatches one validated request to its skill.

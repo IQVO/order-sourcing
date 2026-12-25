@@ -90,7 +90,7 @@ func followerCost(d analyticsData) *int64 {
 func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 	var d analyticsData
 	if err := evt.DataAs(&d); err != nil {
-		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), err)
+		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), decodeCause[analyticsData](evt))
 	}
 	if d.AssignmentID == "" || d.AssignmentID != evt.Subject() {
 		return report.Event{}, fmt.Errorf("%s %s: the aggregate id %q does not match the subject %q", kind, evt.ID(), d.AssignmentID, evt.Subject())

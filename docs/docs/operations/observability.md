@@ -7,12 +7,13 @@ description: "Every OpenTelemetry instrument, span, log field and exporter varia
 
 # Observability
 
-Logs, metrics and traces follow the fleet standard ([ADR 0008](/docs/adr/0008-fleet-observability-standard)). All three binaries
+Logs, metrics and traces follow the fleet standard ([ADR 0008](/docs/adr/0008-fleet-observability-standard),
+[ADR 0026](/docs/adr/0026-observability-standard-v2)). All binaries
 export OTLP/gRPC to the Collector; logs are JSON on stdout for Alloy and Loki. Export never blocks: the gRPC exporters connect
 lazily and no blocking dial option is set, so a Collector that is down or absent costs telemetry and nothing else.
 
 Source: `internal/adapters/outbound/telemetry/` (`telemetry.go`, `slogotel.go`, `sourcing_metrics.go`), `cmd/*/telemetry.go`,
-`internal/adapters/inbound/requestlog/requestlog.go`.
+`internal/adapters/httpobs/`.
 
 ## Exporter variables
 
@@ -36,7 +37,8 @@ failure on shutdown is logged at WARN `telemetry flush failed on shutdown` (5 s 
 | `ordersourcing.budget.preferred` (Prometheus: `ordersourcing_budget_preferred_total`) | Int64Counter, meter `github.com/claudioed/order-sourcing` | `{release}` | `kind`: `region` | `cmd/api` | One count per release whose winner the sourcing policy's cost-deviation budget changed relative to the pure cheapest ordering (ADR 0014). Counted after the commit; `single_node` does not exist because order-sourcing plans no order-level split |
 | `ordersourcing.sourcing.policy.version` (Prometheus: `ordersourcing_sourcing_policy_version`) | Int64ObservableGauge, same meter | `{version}` | none | `cmd/api` | The sourcing policy version the last search read or publish stored; `0` = the default policy (nothing published) |
 | `ordersourcing.cancel.answer.contradicting` (Prometheus: `ordersourcing_cancel_answer_contradicting_total`) | Int64Counter, same meter | `{answer}` | `answer`: `GRANTED` or `REFUSED` | `cmd/api` | One count per vendor cancel answer that contradicts the group and changes nothing (ADR 0024): `GRANTED` = `PurchaseOrderCancelled` for a LOCKED, SHIPPED or DELIVERED group, `REFUSED` = `PurchaseOrderCancelRefused` for a group the answer timeout already cancelled (the vendor will ship it). Each is also a WARN log line; expect near zero |
-| `http.server.request.duration` (Prometheus: `http_server_request_duration_seconds_*`) | Float64Histogram (otelchi metric middleware) | `s` | the otelchi base attributes; no status-code attribute in this fleet | all three | Request duration per route; `/healthz` and `/readyz` are included in the metric but not in the access log |
+| `http.server.request.duration` (Prometheus: `http_server_request_duration_seconds_*`) | Float64Histogram (otelchi metric middleware) | `s` | the otelchi base attributes; no status-code attribute in this fleet | all three | Request duration per route; `/healthz` and `/readyz` are excluded; `http.server.active_requests` is recorded alongside |
+| `pgxpool.*` | pool statistics from otelpgx | per series | pool name | every process with a pool | Postgres pool saturation |
 | Go runtime metrics (`go.goroutine.count`, `go.memory.used`, GC and heap series) | from `go.opentelemetry.io/contrib/instrumentation/runtime` | per series | per series | all three | Goroutines, memory and GC |
 
 `cmd/mcp` and `cmd/a2a` register no business instrument. Because `http.server.request.duration` has no status attribute, 5xx
@@ -48,12 +50,14 @@ rates come from Kong (`kong_http_requests_total`) in the dashboard and alerts, n
 | --- | --- | --- | --- |
 | `<METHOD> <chi route pattern>` (one name per route, not per assignment id) | server | otelchi middleware in all three routers | otelchi defaults |
 | `<topic> process` (for example `retailnetwork.customer-ordering.events process`) | consumer | `internal/adapters/inbound/kafka/tracing.go`, one per handling attempt, parented to the producer's span from the `traceparent` header (a message without one starts a new trace) | `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=process`; errors are recorded on the span |
-| `a2a.skill <skill id>` | internal | `cmd/a2a`, around each skill run that parsed | `a2a.skill`; status Error on a problem answer |
+| `a2a.skill <skill id>` | internal | `cmd/a2a`, around each skill run that parsed; `unknown` for an id that is not advertised | `a2a.skill`; status Error with the problem title |
+| `mcp.tool <name>` | internal | `cmd/mcp`, one per `tools/call`; `unknown` for a tool that does not exist | `mcp.tool.name`; status Error, without the error text |
+| `<topic> publish` | producer | the relay (parented to the trace stored in the outbox row) and the dead-letter writers (parented to the failed consume span) | `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=publish` |
+| Postgres statement spans | client | otelpgx on every pool, under a parent span | statement text, never bound values |
 
 The trace continues across Kafka: when an event is appended to `outbox_events`, the active span's W3C `traceparent` (and
 `tracestate`, `baggage` when present) is stored in the row's `headers`, and the relay copies it onto the Kafka message. Consumers
-of this service extract it. The MCP adapter creates no tool span of its own: an MCP call is visible only as the HTTP server span.
-(A comment in `internal/adapters/inbound/a2a/skills.go:25` mentions "mcp.tool spans"; no such span exists in this repository.)
+of this service extract it. Decode errors never quote the received payload (ADR 0026).
 
 ## Logs
 
