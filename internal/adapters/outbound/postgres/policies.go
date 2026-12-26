@@ -30,6 +30,7 @@ type policyJSON struct {
 	MaxCostDeviationPercent   int `json:"maxCostDeviationPercent"`
 	// ConsolidationMaxAssignments is optional: a row written before ADR 0015 decodes 0.
 	ConsolidationMaxAssignments int       `json:"consolidationMaxAssignments,omitempty"`
+	AvoidDisrupted              bool      `json:"avoidDisrupted,omitempty"`
 	PublishedAt                 time.Time `json:"publishedAt"`
 }
 
@@ -49,7 +50,7 @@ func (r *PolicyRepository) Current(ctx context.Context) (*policy.Policy, error) 
 	}
 	return policy.Restore(policy.Snapshot{
 		Version: j.Version, CrossRegionSurchargeCents: j.CrossRegionSurchargeCents, MaxCostDeviationPercent: j.MaxCostDeviationPercent,
-		ConsolidationMaxAssignments: j.ConsolidationMaxAssignments, PublishedAt: j.PublishedAt.UTC(),
+		ConsolidationMaxAssignments: j.ConsolidationMaxAssignments, AvoidDisrupted: j.AvoidDisrupted, PublishedAt: j.PublishedAt.UTC(),
 	})
 }
 
@@ -58,7 +59,7 @@ func (r *PolicyRepository) Save(ctx context.Context, p *policy.Policy) error {
 	s := p.Snapshot()
 	raw, err := json.Marshal(policyJSON{
 		Version: s.Version, CrossRegionSurchargeCents: s.CrossRegionSurchargeCents, MaxCostDeviationPercent: s.MaxCostDeviationPercent,
-		ConsolidationMaxAssignments: s.ConsolidationMaxAssignments, PublishedAt: s.PublishedAt.UTC(),
+		ConsolidationMaxAssignments: s.ConsolidationMaxAssignments, AvoidDisrupted: s.AvoidDisrupted, PublishedAt: s.PublishedAt.UTC(),
 	})
 	if err != nil {
 		return fmt.Errorf("encode sourcing policy: %w", err)

@@ -32,6 +32,7 @@ type Policy struct {
 	crossRegion  int
 	maxDeviation int
 	consolidate  int
+	avoid        bool
 	publishedAt  time.Time
 }
 
@@ -42,17 +43,21 @@ type Snapshot struct {
 	MaxCostDeviationPercent   int
 	// ConsolidationMaxAssignments is 0 for a row written before ADR 0015.
 	ConsolidationMaxAssignments int
-	PublishedAt                 time.Time
+	// AvoidDisrupted is false for a row written before ADR 0027.
+	AvoidDisrupted bool
+	PublishedAt    time.Time
 }
 
-// Input is the data of a publish: the whole document, every field an integer
-// inside its range (0 switches the lever off).
+// Input is the data of a publish: the whole document, every integer inside its
+// range (0 and false switch a lever off).
 type Input struct {
 	CrossRegionSurchargeCents int
 	MaxCostDeviationPercent   int
 	// ConsolidationMaxAssignments is the most assignments one merged release
 	// holds (0..10); 0 and 1 mean consolidation is off (ADR 0015).
 	ConsolidationMaxAssignments int
+	// AvoidDisrupted ranks undisrupted candidates first (ADR 0027).
+	AvoidDisrupted bool
 }
 
 // Default returns version 0: the policy in force before anything is published.
@@ -82,12 +87,13 @@ func Publish(current int, in Input, now time.Time) (*Policy, []shared.Event, err
 	}
 	p := &Policy{
 		version: current + 1, crossRegion: in.CrossRegionSurchargeCents, maxDeviation: in.MaxCostDeviationPercent,
-		consolidate: in.ConsolidationMaxAssignments, publishedAt: shared.UTC(now),
+		consolidate: in.ConsolidationMaxAssignments, avoid: in.AvoidDisrupted, publishedAt: shared.UTC(now),
 	}
 	ev := SourcingPolicyPublished{
 		Header: shared.Header{Version: int64(p.version), At: p.publishedAt}, Number: p.version,
 		CrossRegionSurchargeCents: p.crossRegion, MaxCostDeviationPercent: p.maxDeviation,
 		ConsolidationMaxAssignments: p.consolidate, PublishedAt: p.publishedAt,
+		AvoidDisrupted: p.avoid,
 	}
 	return p, []shared.Event{ev}, nil
 }
@@ -104,7 +110,7 @@ func Restore(s Snapshot) (*Policy, error) {
 	}
 	return &Policy{
 		version: s.Version, crossRegion: s.CrossRegionSurchargeCents, maxDeviation: s.MaxCostDeviationPercent,
-		consolidate: s.ConsolidationMaxAssignments, publishedAt: shared.UTC(s.PublishedAt),
+		consolidate: s.ConsolidationMaxAssignments, avoid: s.AvoidDisrupted, publishedAt: shared.UTC(s.PublishedAt),
 	}, nil
 }
 
@@ -123,6 +129,9 @@ func (p *Policy) MaxCostDeviationPercent() int { return p.maxDeviation }
 // holds; 0 and 1 mean consolidation is off (ADR 0015).
 func (p *Policy) ConsolidationMaxAssignments() int { return p.consolidate }
 
+// AvoidDisrupted reports whether undisrupted candidates rank first (ADR 0027).
+func (p *Policy) AvoidDisrupted() bool { return p.avoid }
+
 // PublishedAt returns when the version was published (zero for the default).
 func (p *Policy) PublishedAt() time.Time { return p.publishedAt }
 
@@ -130,6 +139,6 @@ func (p *Policy) PublishedAt() time.Time { return p.publishedAt }
 func (p *Policy) Snapshot() Snapshot {
 	return Snapshot{
 		Version: p.version, CrossRegionSurchargeCents: p.crossRegion, MaxCostDeviationPercent: p.maxDeviation,
-		ConsolidationMaxAssignments: p.consolidate, PublishedAt: p.publishedAt,
+		ConsolidationMaxAssignments: p.consolidate, AvoidDisrupted: p.avoid, PublishedAt: p.publishedAt,
 	}
 }

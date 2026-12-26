@@ -21,6 +21,9 @@ type Policy struct {
 	// ConsolidationMaxAssignments is the most assignments one merged release
 	// holds; 0 and 1 switch consolidation off (ADR 0015).
 	ConsolidationMaxAssignments int
+	// AvoidDisrupted ranks undisrupted options before disrupted ones, after the
+	// budget tier and before the money (ADR 0027). It never excludes a node.
+	AvoidDisrupted bool
 }
 
 // ConsolidationOn reports whether releases may merge.
@@ -45,6 +48,9 @@ func Rank(w World, r Request) Ranking {
 		return Ranking{}
 	}
 	s := searcher{w: w, r: r, byOrigin: indexByOrigin(w.Departures)}
+	if r.Policy.AvoidDisrupted && len(w.Disruptions) > 0 {
+		s.byID = indexByID(w.Departures)
+	}
 	var out []Option
 	for _, id := range sortedKeys(w.Nodes) {
 		out = append(out, s.node(w.Nodes[id])...)
@@ -55,7 +61,10 @@ func Rank(w World, r Request) Ranking {
 	}
 	pure := slices.Clone(out)
 	slices.SortFunc(pure, orderBy(r, func(Option) int { return 0 }))
-	slices.SortFunc(out, orderBy(r, r.Policy.tier(pure[0].Candidate.EffectiveCostCents())))
+	cheapest := slices.MinFunc(out, func(a, b Option) int {
+		return cmp.Compare(a.Candidate.EffectiveCostCents(), b.Candidate.EffectiveCostCents())
+	})
+	slices.SortFunc(out, orderBy(r, r.Policy.tier(cheapest.Candidate.EffectiveCostCents())))
 	return Ranking{Options: out, BudgetPreferred: !sameOption(out[0], pure[0])}
 }
 
@@ -78,13 +87,15 @@ func (p Policy) tier(cheapest int64) func(Option) int {
 	}
 }
 
-// orderBy is the comparator: the budget tier, then the money, then (only for a
+// orderBy is the comparator: the budget tier, then (only with avoidDisrupted,
+// ADR 0027) undisrupted before disrupted, then the money, then (only for a
 // CONSOLIDATED group, ADR 0016) the later pickup cutoff, then the ADR 0011
 // tie-breaks.
 func orderBy(r Request, tier func(Option) int) func(a, b Option) int {
 	return func(a, b Option) int {
 		return cmp.Or(
 			cmp.Compare(tier(a), tier(b)),
+			boolRank(!a.Disrupted, !b.Disrupted),
 			cmp.Compare(a.Candidate.EffectiveCostCents(), b.Candidate.EffectiveCostCents()),
 			holdOrder(r, a, b),
 			cmp.Compare(a.Candidate.Cost, b.Candidate.Cost),

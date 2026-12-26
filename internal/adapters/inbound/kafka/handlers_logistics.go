@@ -101,7 +101,7 @@ func (h Handlers) LinehaulTransportation() map[string]HandlerFunc {
 	return m
 }
 
-// NodeTopology handles node, lane, service-area and region events.
+// NodeTopology handles node, lane, service-area, region and disruption events.
 func (h Handlers) NodeTopology() map[string]HandlerFunc {
 	const p = "com.retailnetwork.logistics.node-topology."
 	m := map[string]HandlerFunc{}
@@ -178,7 +178,32 @@ func (h Handlers) NodeTopology() map[string]HandlerFunc {
 	}) error {
 		return h.UC.Project.RegionDefined(ctx, meta(e), network.Region{ID: d.RegionID, Code: d.Code, Name: d.Name})
 	})
+	h.disruptions(m, p+"disruption.")
 	return m
+}
+
+// disruptions adds the node-topology disruption handlers (ADR 0027).
+func (h Handlers) disruptions(m map[string]HandlerFunc, p string) {
+	forecast := func(ctx context.Context, e ce.Event, d struct {
+		DisruptionID string    `json:"disruptionId"`
+		Revision     int       `json:"revision"`
+		NodeIDs      []string  `json:"nodeIds"`
+		LaneIDs      []string  `json:"laneIds"`
+		RegionIDs    []string  `json:"regionIds"`
+		StartsAt     time.Time `json:"startsAt"`
+		EndsAt       time.Time `json:"endsAt"`
+	}) error {
+		return h.UC.Project.DisruptionForecast(ctx, meta(e), network.Disruption{ID: d.DisruptionID, Revision: d.Revision,
+			NodeIDs: d.NodeIDs, LaneIDs: d.LaneIDs, RegionIDs: d.RegionIDs, StartsAt: d.StartsAt, EndsAt: d.EndsAt})
+	}
+	typed(m, p+"DisruptionDeclared", forecast)
+	typed(m, p+"DisruptionRevised", forecast)
+	typed(m, p+"DisruptionEnded", func(ctx context.Context, e ce.Event, d struct {
+		DisruptionID string `json:"disruptionId"`
+		Revision     int    `json:"revision"`
+	}) error {
+		return h.UC.Project.DisruptionEnded(ctx, meta(e), d.DisruptionID, d.Revision)
+	})
 }
 
 // ShippingAndTracking handles PackageDelivered.

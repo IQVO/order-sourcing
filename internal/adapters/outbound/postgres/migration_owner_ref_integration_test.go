@@ -11,11 +11,12 @@ import (
 	"github.com/claudioed/order-sourcing/internal/testing/pgtest"
 )
 
-// latestMigration is the version ceiling of the embedded migrations: 0007 adds
+// latestMigration is the version ceiling of the embedded migrations: 0009 adds
+// rm_disruptions (ADR 0027), 0008 the cancel request (ADR 0023), 0007 adds
 // the lane and wave emission columns (ADR 0017), 0006 the consolidation
 // columns of assignments (ADR 0015), 0005 sourcing_policies (ADR 0014),
 // 0004 rm_listings.owner_ref (ADR 0012). A new migration moves it.
-const latestMigration = 8
+const latestMigration = 9
 
 // ownerRefMigration is the migration 0004 the backfill test below exercises.
 const ownerRefMigration = 4

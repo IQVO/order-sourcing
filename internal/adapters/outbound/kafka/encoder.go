@@ -200,6 +200,7 @@ type policyPublishedData struct {
 	// ConsolidationMaxAssignments is the cap on one merged release; 0 = off (ADR 0015).
 	ConsolidationMaxAssignments int       `json:"consolidationMaxAssignments"`
 	PublishedAt                 time.Time `json:"publishedAt"`
+	AvoidDisrupted              bool      `json:"avoidDisrupted,omitempty"`
 }
 
 // Encoder turns a domain event into one outbox.Message holding the CloudEvents
@@ -297,7 +298,7 @@ func payload(ev shared.Event) (any, error) {
 	case assignment.FulfillmentConstraintRevised:
 		return revisedData{id, e.RevisionNo, utc(e.DeliverByLatest)}, nil
 	case policy.SourcingPolicyPublished:
-		return policyPublishedData{e.Number, e.CrossRegionSurchargeCents, e.MaxCostDeviationPercent, e.ConsolidationMaxAssignments, utc(e.PublishedAt)}, nil
+		return policyPublishedData{e.Number, e.CrossRegionSurchargeCents, e.MaxCostDeviationPercent, e.ConsolidationMaxAssignments, utc(e.PublishedAt), e.AvoidDisrupted}, nil
 	default:
 		return nil, fmt.Errorf("kafka encoder: no wire form for %T", ev)
 	}

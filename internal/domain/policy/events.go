@@ -19,6 +19,8 @@ type SourcingPolicyPublished struct {
 	// ConsolidationMaxAssignments is the consolidation cap of the version (ADR 0015).
 	ConsolidationMaxAssignments int
 	PublishedAt                 time.Time
+	// AvoidDisrupted is the disruption ordering lever of the version (ADR 0027).
+	AvoidDisrupted bool
 }
 
 // EventName returns "SourcingPolicyPublished".

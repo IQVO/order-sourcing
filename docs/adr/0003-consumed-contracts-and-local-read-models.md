@@ -6,7 +6,7 @@ Accepted (2026-10-23).
 
 ## Context
 
-order-sourcing consumes thirty-four event types from nine contexts and makes no
+order-sourcing consumes thirty-seven event types from nine contexts and makes no
 synchronous call (`sync_calls: []`). The model forbids a live lookup: sibling
 data is an event-fed local read model.
 
@@ -20,7 +20,7 @@ data is an event-fed local read model.
 | delivery-promise | Customer/Supplier | `PromiseRevised`, `PromiseBookExhausted` |
 | vendor-connectivity | Customer/Supplier | `PurchaseOrderAccepted`, `PurchaseOrderRejected`, `PurchaseOrderExpired`, `VendorShipmentConfirmed` |
 | shipping-and-tracking | Conformist | `PackageDelivered` |
-| node-topology | Conformist | `NodeRegistered`, `NodeOperationalProfileDeclared`, `NodeActivated`, `NodeSuspended`, `NodeRetired`, `LaneOpened`, `LaneClosed`, `LaneCostDeclared`, `LaneEmissionDeclared`, `ServiceAreaAssigned`, `RegionDefined` |
+| node-topology | Conformist | `NodeRegistered`, `NodeOperationalProfileDeclared`, `NodeActivated`, `NodeSuspended`, `NodeRetired`, `LaneOpened`, `LaneClosed`, `LaneCostDeclared`, `LaneEmissionDeclared`, `ServiceAreaAssigned`, `RegionDefined`, `DisruptionDeclared`, `DisruptionRevised`, `DisruptionEnded` (ADR 0027) |
 | offer-availability | Conformist | `ListingCreated`, `ListingAvailabilityChanged`, `ListingSuppressed`, `ListingRestored`, `CatalogItemDiscontinued` |
 | linehaul-transportation | Conformist | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed` |
 | last-mile-delivery | Conformist | `DeliveryWaveScheduled`, `DeliveryWaveCapacityChanged`, `DeliveryWaveCancelled`, `WaveCostDeclared`, `WaveEmissionDeclared` |

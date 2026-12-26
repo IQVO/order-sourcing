@@ -15,6 +15,17 @@ import (
 func registerPolicySteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the pickup lane of "([^"]*)" costs (\d+) cents$`, w.priceLane)
 	sc.Step(`^the operator publishes a sourcing policy with a cross-region surcharge of (-?\d+) cents and a budget of (-?\d+) percent$`, w.publishPolicy)
+	sc.Step(`^the operator publishes a sourcing policy that avoids disrupted paths$`, func() error {
+		_, err := usecases.NewSourcingPolicies(w.deps).Publish(w.ctx(), policy.Input{AvoidDisrupted: true})
+		return err
+	})
+	sc.Step(`^node-topology declares a disruption of node "([^"]*)"$`, func(node string) error {
+		return usecases.NewProjector(w.deps).DisruptionForecast(w.ctx(), usecases.Meta{EventID: "evt-declared", EventType: "DisruptionDeclared"},
+			network.Disruption{ID: "dis-1", Revision: 1, NodeIDs: []string{node}, StartsAt: hours(0), EndsAt: hours(48)})
+	})
+	sc.Step(`^node-topology ends the disruption$`, func() error {
+		return usecases.NewProjector(w.deps).DisruptionEnded(w.ctx(), usecases.Meta{EventID: "evt-ended", EventType: "DisruptionEnded"}, "dis-1", 2)
+	})
 	sc.Step(`^the current sourcing policy is version (\d+)$`, w.wantPolicyVersion)
 	sc.Step(`^the assignment of "([^"]*)" group (\d+) was queued under policy version (\d+)$`, w.wantQueuedUnder)
 	sc.Step(`^the last release event carries no policy version$`, func() error { return w.wantRelease(0, nil) })
