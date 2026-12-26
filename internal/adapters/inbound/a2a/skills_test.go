@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -461,6 +462,30 @@ func TestSkillRunEmitsAnA2ASkillSpan(t *testing.T) {
 	for name, skill := range want {
 		if got[name] != skill {
 			t.Errorf("span %q a2a.skill = %q, want %q (spans: %v)", name, got[name], skill, got)
+		}
+	}
+}
+
+// A client-chosen skill id or argument never reaches the span.
+func TestSkillSpanCarriesNoClientText(t *testing.T) {
+	prev := otel.GetTracerProvider()
+	t.Cleanup(func() { otel.SetTracerProvider(prev) })
+	recorder := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+
+	const secret = "jane.doe@example.com"
+	w := newWire(t, newHarness(t).deps)
+	w.skill(t, secret, map[string]any{})
+	w.skill(t, skillFindAssignments, map[string]any{"state": secret})
+
+	spans := recorder.Ended()
+	if len(spans) != 2 || spans[0].Name() != "a2a.skill unknown" {
+		t.Fatalf("spans = %v", spans)
+	}
+	for _, s := range spans {
+		dump := fmt.Sprint(s.Name(), s.Status().Description, s.Attributes(), s.Events())
+		if strings.Contains(dump, secret) {
+			t.Errorf("span carries client text: %s", dump)
 		}
 	}
 }

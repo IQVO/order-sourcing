@@ -75,7 +75,7 @@ internal/
     inbound/kafka/            the nine consumers feeding the local read models
     inbound/mcp/              MCP tools (read-only)
     inbound/a2a/              A2A skills (read-only)
-    inbound/requestlog/       request logging middleware
+    httpobs/                  HTTP tracing, metrics and request logging chain
     kafka/cloudevents/        CloudEvents 1.0 codec
     outbound/postgres/        repos, embedded migrations, pgtx UnitOfWork
     outbound/outbox/          transactional outbox + relay with attempt cap

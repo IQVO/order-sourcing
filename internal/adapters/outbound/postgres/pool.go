@@ -6,11 +6,15 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/claudioed/order-sourcing/internal/adapters/outbound/postgres/pgtx"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/claudioed/order-sourcing/internal/adapters/outbound/pgtrace"
+	"github.com/claudioed/order-sourcing/internal/adapters/outbound/postgres/pgtx"
 )
 
 // MaxConns is this adapter's per-process connection ceiling.
@@ -34,7 +38,18 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		return err
 	}
 
-	return pgxpool.NewWithConfig(ctx, config)
+	// Statement text only: otelpgx records no bound values by default.
+	config.ConnConfig.Tracer = pgtrace.New()
+
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, err
+	}
+	if err := otelpgx.RecordStats(pool); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("postgres: record pool stats: %w", err)
+	}
+	return pool, nil
 }
 
 // BindTx returns ctx carrying tx, so a UnitOfWork started under it joins tx.

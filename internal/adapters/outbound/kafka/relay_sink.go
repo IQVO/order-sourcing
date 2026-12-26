@@ -7,6 +7,7 @@ import (
 
 	segmentio "github.com/segmentio/kafka-go"
 
+	"github.com/claudioed/order-sourcing/internal/adapters/kafka/producespan"
 	"github.com/claudioed/order-sourcing/internal/application/outbox"
 )
 
@@ -51,23 +52,36 @@ func NewRelaySink(brokers []string) *RelaySink {
 // fake in tests). The writer must NOT have a Topic set.
 func NewRelaySinkWithWriter(w Writer) *RelaySink { return &RelaySink{writer: w} }
 
-// Send writes msgs in one WriteMessages call.
+// Send writes msgs in one WriteMessages call, each under its own producer span
+// parented to the trace stored with the outbox row.
 func (s *RelaySink) Send(ctx context.Context, msgs ...outbox.Message) error {
 	if len(msgs) == 0 {
 		return nil
 	}
 	out := make([]segmentio.Message, len(msgs))
+	ends := make([]func(error), 0, len(msgs))
+	end := func(err error) {
+		for _, e := range ends {
+			e(err)
+		}
+	}
 	for i, m := range msgs {
 		if m.Topic == "" {
-			return fmt.Errorf("kafka relay sink: message %d (%s) has no topic", i, m.EventType)
+			err := fmt.Errorf("kafka relay sink: message %d (%s) has no topic", i, m.EventType)
+			end(err)
+			return err
 		}
 		headers := make([]segmentio.Header, len(m.Headers))
 		for j, h := range m.Headers {
 			headers[j] = segmentio.Header{Key: h.Key, Value: []byte(h.Value)}
 		}
+		headers, endSpan := producespan.Start(ctx, m.Topic, headers)
+		ends = append(ends, endSpan)
 		out[i] = segmentio.Message{Topic: m.Topic, Key: m.Key, Value: m.Value, Headers: headers}
 	}
-	if err := s.writer.WriteMessages(ctx, out...); err != nil {
+	err := s.writer.WriteMessages(ctx, out...)
+	end(err)
+	if err != nil {
 		return fmt.Errorf("kafka relay sink: write %d message(s): %w", len(out), err)
 	}
 	return nil

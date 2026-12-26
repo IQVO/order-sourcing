@@ -25,6 +25,12 @@ type Deps struct {
 	Queries *usecases.Queries
 }
 
+// The tool names, also the only ones a tool span is named after.
+const (
+	toolListAssignments = "list_assignments"
+	toolGetAssignment   = "get_assignment"
+)
+
 // --- inputs -------------------------------------------------------------------
 
 type assignmentIDInput struct {
@@ -262,7 +268,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld}
 
 	addTool(server, &mcp.Tool{
-		Name: "list_assignments",
+		Name: toolListAssignments,
 		Description: "List fulfillment assignments, ordered by assignmentId ascending: which vendor node and path will " +
 			"fulfil each shipment group of a customer order, in which state (QUEUED, RELEASED, LOCKED, SHIPPED, DELIVERED, " +
 			"UNSOURCEABLE, CANCELLED). Filters combine with AND and are all optional: state, orderId, and nodeId (the " +
@@ -275,7 +281,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 	}, d.listAssignments)
 
 	addTool(server, &mcp.Tool{
-		Name: "get_assignment",
+		Name: toolGetAssignment,
 		Description: "Read one fulfillment assignment in full by id: the promise constraint it must keep (tier, " +
 			"deliverByLatest, witness node), its lines, the current candidate node and path with the cost in cost points, " +
 			"the VirtualQueue release point, the whole release history with each outcome (ACCEPTED, REJECTED, EXPIRED, WITHDRAWN, " +

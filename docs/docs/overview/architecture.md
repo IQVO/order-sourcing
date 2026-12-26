@@ -24,7 +24,7 @@ from the rest of the module, and only `cmd/` wires the layers together. Everythi
 | Inbound adapter | `internal/adapters/inbound/kafka` | One consumer per consumed topic (nine): CloudEvents decode, dispatch on the full `type`, retry with backoff, dead-letter topic. Decode only; every effect is a use case. |
 | Inbound adapter | `internal/adapters/inbound/mcp` | Read-only MCP tools `list_assignments` and `get_assignment`. |
 | Inbound adapter | `internal/adapters/inbound/a2a` | Read-only A2A agent: skills `find_assignments` and `assignment_detail`, the Agent Card. |
-| Inbound adapter | `internal/adapters/inbound/requestlog` | Request logging shared by the HTTP-facing binaries. |
+| HTTP chain | `internal/adapters/httpobs` | Tracing, request metrics and request logging shared by the HTTP-facing binaries. |
 | Outbound adapter | `internal/adapters/outbound/postgres` | pgxpool repositories, the unit of work (`pgtx`), the world reader and read-model writers, the outbox and the inbox, embedded migrations (`migrations/0001_order_sourcing_schema.up.sql`). |
 | Outbound adapter | `internal/adapters/outbound/memory` | In-memory implementation of the repository ports: a **test double** for the unit and BDD suites. No shipped binary imports it (`TestRuntimeBinaryHasNoInMemoryAdapters`). |
 | Outbound adapter | `internal/adapters/outbound/repocontract` | The repository contract suite run against both the memory and the Postgres adapters. |
