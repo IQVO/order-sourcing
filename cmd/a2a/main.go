@@ -48,6 +48,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/order-sourcing/internal/application/errdesc"
+
 	inbounda2a "github.com/claudioed/order-sourcing/internal/adapters/inbound/a2a"
 	"github.com/claudioed/order-sourcing/internal/adapters/outbound/postgres"
 	"github.com/claudioed/order-sourcing/internal/adapters/outbound/telemetry"
@@ -110,7 +112,7 @@ func loadBootConfig() (bootConfig, error) {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("a2a agent exited with error", "error", err)
+		slog.Error("a2a agent exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }

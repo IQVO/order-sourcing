@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/order-sourcing/internal/application/errdesc"
+
 	inboundkafka "github.com/claudioed/order-sourcing/internal/adapters/inbound/kafka"
 	outboundkafka "github.com/claudioed/order-sourcing/internal/adapters/outbound/kafka"
 	outboxrelay "github.com/claudioed/order-sourcing/internal/adapters/outbound/outbox"
@@ -47,7 +49,7 @@ func startConsumers(svc services, rt runtimeEnv, logger *slog.Logger) ([]*worker
 			defer close(w.done)
 			logger.Info("consumer running", "consumer", c.Name, "topic", c.Topic, "group_id", group, "brokers", rt.brokers)
 			if err := c.Run(ctx); !errors.Is(err, context.Canceled) {
-				logger.Error("consumer stopped", "consumer", c.Name, "error", err)
+				logger.Error("consumer stopped", "consumer", c.Name, "error", errdesc.Safe(err))
 			}
 		}()
 	}
@@ -103,13 +105,13 @@ func startOutboxRelay(store outboxrelay.Store, brokers []string, logger *slog.Lo
 		defer close(w.done)
 		defer func() {
 			if err := sink.Close(); err != nil {
-				logger.Error("kafka relay sink close failed", "error", err)
+				logger.Error("kafka relay sink close failed", "error", errdesc.Safe(err))
 			}
 		}()
 		logger.Info("outbox relay running", "publisher", "kafka", "interval", interval, "max_attempts", maxAttempts,
 			"topics", []string{outboundkafka.TopicEvents, outboundkafka.TopicAnalytics})
 		if err := relay.Run(ctx); !errors.Is(err, context.Canceled) {
-			logger.Error("outbox relay stopped", "error", err)
+			logger.Error("outbox relay stopped", "error", errdesc.Safe(err))
 		}
 	}()
 	return w, stop, nil

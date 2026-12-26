@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/order-sourcing/internal/application/errdesc"
+
 	"github.com/claudioed/order-sourcing/internal/adapters/outbound/telemetry"
 )
 
@@ -27,7 +29,7 @@ func startTelemetry(logger *slog.Logger, serviceName, serviceVersion, endpoint s
 		ctx, cancel := context.WithTimeout(context.Background(), telemetryFlushTimeout)
 		defer cancel()
 		if err := shutdown(ctx); err != nil {
-			logger.Warn("telemetry flush failed on shutdown", "error", err)
+			logger.Warn("telemetry flush failed on shutdown", "error", errdesc.Safe(err))
 		}
 	}, nil
 }
