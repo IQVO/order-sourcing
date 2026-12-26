@@ -48,7 +48,7 @@ func Rank(w World, r Request) Ranking {
 		return Ranking{}
 	}
 	s := searcher{w: w, r: r, byOrigin: indexByOrigin(w.Departures)}
-	if r.Policy.AvoidDisrupted && len(w.Disruptions) > 0 {
+	if r.Policy.AvoidDisrupted {
 		s.byID = indexByID(w.Departures)
 	}
 	var out []Option

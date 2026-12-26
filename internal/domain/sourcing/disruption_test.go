@@ -61,6 +61,32 @@ func TestDisrupted(t *testing.T) {
 	}
 }
 
+// Rank looks for disruptions only with the lever on, and then ranks the clear
+// node first even though it sorts after the disrupted one by id.
+func TestRankAvoidsDisruptionsOnlyWhenAsked(t *testing.T) {
+	now := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)
+	at := func(h int) time.Time { return now.Add(time.Duration(h) * time.Hour) }
+	w := World{
+		Nodes: map[string]network.Node{}, Area: network.ServiceArea{StationID: "ds"},
+		Waves:       []network.Wave{{ID: "w", StationID: "ds", InductCutoffAt: at(9), WindowStart: at(10), WindowEnd: at(12), Remaining: 1, Scheduled: true}},
+		Disruptions: []network.Disruption{{NodeIDs: []string{"fc-a"}, StartsAt: now, EndsAt: at(24)}},
+	}
+	for _, id := range []string{"fc-a", "fc-b"} {
+		w.Nodes[id] = network.Node{ID: id, Type: network.TypeFulfillmentCenter, Operator: network.OperatorVendor, Status: network.StatusActive, ProfileRevision: 1}
+		w.Departures = append(w.Departures, network.Departure{ID: "pk-" + id, Origin: id, Destination: "ds", CutoffAt: at(2), DepartsAt: at(3), ArrivesAt: at(5), Remaining: 1, Scheduled: true})
+	}
+	for _, avoid := range []bool{false, true} {
+		got := Rank(w, Request{Now: now, DeliverByLatest: at(48), Policy: Policy{AvoidDisrupted: avoid}}).Options
+		want := "fc-a"
+		if avoid {
+			want = "fc-b"
+		}
+		if len(got) != 2 || got[0].Candidate.NodeID != want || got[1].Disrupted != avoid || got[0].Disrupted {
+			t.Fatalf("avoid=%v: options = %+v", avoid, got)
+		}
+	}
+}
+
 // The budget stays relative to the cheapest candidate even when that one is
 // disrupted and therefore ranks behind (ADR 0027).
 func TestDisruptedOrderKeepsTheBudgetOverTheCheapest(t *testing.T) {
