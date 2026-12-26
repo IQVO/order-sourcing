@@ -1,4 +1,4 @@
-package requestlog_test
+package httpobs_test
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/claudioed/order-sourcing/internal/adapters/inbound/requestlog"
+	"github.com/claudioed/order-sourcing/internal/adapters/httpobs"
 )
 
 func serve(t *testing.T, method, path string, status int) []map[string]any {
@@ -19,7 +19,7 @@ func serve(t *testing.T, method, path string, status int) []map[string]any {
 	var buf bytes.Buffer
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(requestlog.RequestLogger(slog.New(slog.NewJSONHandler(&buf, nil))))
+	r.Use(httpobs.RequestLogger(slog.New(slog.NewJSONHandler(&buf, nil))))
 	handler := func(w http.ResponseWriter, _ *http.Request) {
 		if status != 0 {
 			w.WriteHeader(status)

@@ -39,3 +39,4 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0023](./0023-cancel-request-passed-on-to-the-vendor.md) | Cancel request passed on to the vendor of a released group | Accepted (2026-12-12), amended by 0024 |
 | [0024](./0024-vendor-cancel-answers-consumed-handshake-on-by-default.md) | The vendor's cancel answers are consumed; the cancel handshake is on by default | Accepted (2026-12-13) |
 | [0025](./0025-consumer-groups-wait-for-their-topics-before-joining.md) | Consumer groups wait for their topics before joining (the projector waits for both of its topics) | Accepted (2026-12-15) |
+| [0026](./0026-observability-standard-v2.md) | Observability standard v2: one HTTP chain, database and producer spans, MCP tool spans, no payload in errors | Accepted (2026-12-25) |
