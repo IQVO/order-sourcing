@@ -21,6 +21,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/order-sourcing/internal/application/errdesc"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	inboundhttp "github.com/claudioed/order-sourcing/internal/adapters/inbound/http"
@@ -46,7 +48,7 @@ const (
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }

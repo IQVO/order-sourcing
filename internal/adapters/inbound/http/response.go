@@ -63,7 +63,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	p := problemFor(err)
 	detail := err.Error()
 	if p == internalProblem {
-		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(errdesc.Safe(err)), "method", logReplacer.Replace(r.Method), "path", sanitizeLog(r.URL.Path))
+		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(errdesc.Safe(err)), "method", logReplacer.Replace(r.Method), "route", logRoute(r))
 		detail = "an unexpected error occurred"
 	}
 	writeProblem(w, r, p, detail)
