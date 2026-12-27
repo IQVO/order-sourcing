@@ -11,9 +11,12 @@ import (
 	"github.com/claudioed/order-sourcing/internal/application/outbox"
 )
 
-// syncWriterBatchTimeout is the relay writer's BatchTimeout. kafka-go's
-// default (1s) caps a relay sending one row per call at ~1 event/s; 10ms
-// keeps writes batched under load while flushing a lone event at once.
+// syncWriterBatchSize is 1 because the relay writes one row per WriteMessages
+// call: a larger batch never fills, so each call would wait out BatchTimeout.
+const syncWriterBatchSize = 1
+
+// syncWriterBatchTimeout bounds how long an unfilled batch lingers. kafka-go's
+// default is 1s; with a batch size of 1 no batch waits for it.
 const syncWriterBatchTimeout = 10 * time.Millisecond
 
 // syncWriterRequiredAcks makes every write wait for the broker's
@@ -30,7 +33,7 @@ type Writer interface {
 // RelaySink writes already-encoded outbox messages to the topic each names.
 // Its Writer has NO fixed Topic (kafka-go requires exactly one of
 // Writer.Topic / Message.Topic). Settings follow the fleet's sync writer:
-// RequireAll acks, short BatchTimeout, the Hash balancer on the key (the
+// RequireAll acks, BatchSize 1, the Hash balancer on the key (the
 // plan id, so one plan's events stay ordered on one partition) and
 // AllowAutoTopicCreation. Constructing it never dials.
 type RelaySink struct {
@@ -42,6 +45,7 @@ func NewRelaySink(brokers []string) *RelaySink {
 	return NewRelaySinkWithWriter(&segmentio.Writer{
 		Addr:                   segmentio.TCP(brokers...),
 		Balancer:               &segmentio.Hash{},
+		BatchSize:              syncWriterBatchSize,
 		BatchTimeout:           syncWriterBatchTimeout,
 		RequiredAcks:           syncWriterRequiredAcks,
 		AllowAutoTopicCreation: true,
