@@ -68,6 +68,9 @@ func TestNewRelaySink_UsesTheFleetSyncWriterSettings(t *testing.T) {
 	if w.Topic != "" || w.RequiredAcks != segmentio.RequireAll || w.BatchTimeout != syncWriterBatchTimeout || !w.AllowAutoTopicCreation {
 		t.Fatalf("writer settings = %+v", w)
 	}
+	if w.BatchSize != 1 {
+		t.Fatalf("BatchSize = %d, want 1: a one-message write must not wait for the batch to fill", w.BatchSize)
+	}
 	if _, ok := w.Balancer.(*segmentio.Hash); !ok {
 		t.Fatalf("balancer = %T, want Hash (key = plan id)", w.Balancer)
 	}

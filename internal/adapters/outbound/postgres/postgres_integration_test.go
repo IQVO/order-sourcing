@@ -13,12 +13,14 @@ import (
 	"github.com/claudioed/order-sourcing/internal/adapters/outbound/repocontract"
 	"github.com/claudioed/order-sourcing/internal/application/ports"
 	"github.com/claudioed/order-sourcing/internal/domain/assignment"
+	"github.com/claudioed/order-sourcing/internal/testing/kafkatest"
 	"github.com/claudioed/order-sourcing/internal/testing/pgtest"
 )
 
 func TestMain(m *testing.M) {
 	code := m.Run()
 	pgtest.Shutdown()
+	kafkatest.Shutdown()
 	os.Exit(code)
 }
 
