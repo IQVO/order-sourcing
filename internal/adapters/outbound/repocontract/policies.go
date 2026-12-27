@@ -13,6 +13,7 @@ import (
 func runPolicies(t *testing.T, f Factory) {
 	t.Run("a miss is ErrNotFound", func(t *testing.T) { policyMiss(t, f(t)) })
 	t.Run("save and current round trip every field", func(t *testing.T) { policyRoundTrip(t, f(t)) })
+	t.Run("avoidDisrupted round trips", func(t *testing.T) { policyAvoidRoundTrip(t, f(t)) })
 	t.Run("current is the highest version and every version is kept", func(t *testing.T) { policyVersions(t, f(t)) })
 	t.Run("a version that exists is ErrConcurrentUpdate", func(t *testing.T) { policyDuplicate(t, f(t)) })
 	t.Run("a rolled back unit stores no version", func(t *testing.T) { policyRollback(t, f(t)) })
@@ -59,6 +60,17 @@ func policyRoundTrip(t *testing.T, fx Fixture) {
 	}
 	if s := got.Snapshot(); s.Version != 1 || s.CrossRegionSurchargeCents != 250 || s.MaxCostDeviationPercent != 20 || s.ConsolidationMaxAssignments != 4 || !s.PublishedAt.Equal(hours(1)) {
 		t.Fatalf("snapshot = %+v", s)
+	}
+}
+
+func policyAvoidRoundTrip(t *testing.T, fx Fixture) {
+	p, _, err := policy.Publish(0, policy.Input{AvoidDisrupted: true}, hours(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	savePolicy(t, fx, p)
+	if got, err := fx.Policies.Current(ctx()); err != nil || !got.AvoidDisrupted() {
+		t.Fatalf("avoidDisrupted must survive: %+v %v", got, err)
 	}
 }
 

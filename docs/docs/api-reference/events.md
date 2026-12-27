@@ -64,7 +64,7 @@ analytics only. Every merge field is optional and omitted when the release is no
 | `FulfillmentCancelled` | events | `CancelAssignment` | `assignmentId`, `orderId`, `groupNo`, `reason` |
 | `FulfillmentCancelRefused` | events | `CancelAssignment` (after the lock, or while a merged release is not yet locked) | `assignmentId`, `orderId`, `groupNo`, `reason` (`CANCEL_AFTER_LOCK` or `CANCEL_WHILE_MERGED`) |
 | `FulfillmentConstraintRevised` | events | `ApplyRevisedPromise` | `assignmentId`, `revisionNo`, `deliverByLatest` |
-| `SourcingPolicyPublished` (type `...order-sourcing.policy.SourcingPolicyPublished`, subject `policy`) | analytics | `SourcingPolicies.Publish` (`PUT /sourcing-policy`) | `version`, `crossRegionSurchargeCents`, `maxCostDeviationPercent`, `consolidationMaxAssignments`, `publishedAt` |
+| `SourcingPolicyPublished` (type `...order-sourcing.policy.SourcingPolicyPublished`, subject `policy`) | analytics | `SourcingPolicies.Publish` (`PUT /sourcing-policy`) | `version`, `crossRegionSurchargeCents`, `maxCostDeviationPercent`, `consolidationMaxAssignments`, `publishedAt`, `avoidDisrupted` (only when true) |
 | `FulfillmentReleaseWithdrawn` | events | `ApplyRevisedPromise` (a revision breaks the merged window) | `assignmentId`, `releaseNo`, `orderId`, `groupNo`, `reason` (`PROMISE_REVISED`), `withdrawnAt` |
 | `AssignmentsConsolidated` | analytics | `ReleaseToNode` (a merged release) | `carrierAssignmentId`, `releaseNo`, `nodeId`, `memberCount`, `units`, `members[{assignmentId, orderId, groupNo, promiseId, units}]`, `consolidatedAt` |
 | `AssignmentsDeconsolidated` | analytics | `HandleNodeRefusal`, `ApplyRevisedPromise` | `carrierAssignmentId`, `releaseNo`, `reason`, `triggerAssignmentId` (optional), `memberAssignmentIds`, `deconsolidatedAt` |
@@ -99,6 +99,7 @@ ignored. The **Effect** column names the use case; the rest feed the five local 
 | | `logistics.node-topology.lane.LaneOpened`, `LaneClosed`, `LaneCostDeclared` | lanes (`rm_lanes`) |
 | | `logistics.node-topology.servicearea.ServiceAreaAssigned` | service areas (`rm_service_areas`) |
 | | `logistics.node-topology.region.RegionDefined` | regions (`rm_regions`) |
+| | `logistics.node-topology.disruption.DisruptionDeclared`, `DisruptionRevised`, `DisruptionEnded` | disruptions (`rm_disruptions`, ADR 0027) |
 | `retailnetwork.offer-availability.events` | `commerce.offer-availability.listing.ListingCreated`, `ListingAvailabilityChanged`, `ListingSuppressed`, `ListingRestored` | listings (`rm_listings`) |
 | | `commerce.offer-availability.catalogitem.CatalogItemDiscontinued` | `rm_discontinued_items` |
 | `retailnetwork.node-performance.events` | `partner.node-performance.scorecard.NodeScorecardUpdated` | scorecards (`rm_scorecards`) |
@@ -134,6 +135,8 @@ Source: `internal/adapters/inbound/kafka/handlers.go` (`Handlers.Topics` and one
 | `LaneCostDeclared` | `laneId`, `costPerUnitCents`, `declaredAt` |
 | `ServiceAreaAssigned` | `postalPrefix`, `deliveryStationNodeId`, `regionId`, `assignmentVersion` |
 | `RegionDefined` | `regionId`, `code`, `name` |
+| `DisruptionDeclared`, `DisruptionRevised` | `disruptionId`, `revision`, `nodeIds`, `laneIds`, `regionIds`, `startsAt`, `endsAt` |
+| `DisruptionEnded` | `disruptionId`, `revision` |
 | `ListingCreated` | `listingId`, `catalogItemId`, `nodeId` |
 | `ListingAvailabilityChanged` | `listingId`, `catalogItemId`, `nodeId`, `availableQty`, `asOf` |
 | `ListingSuppressed`, `ListingRestored` | `listingId` |

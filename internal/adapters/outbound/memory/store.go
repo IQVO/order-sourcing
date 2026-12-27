@@ -42,6 +42,7 @@ type state struct {
 	scorecards   map[scorecardKey]network.Scorecard
 	pressure     map[string]network.Pressure
 	policies     map[int]policy.Snapshot
+	disruptions  map[string]network.Disruption
 	inbox        map[string]string
 	outbox       []shared.Event
 }
@@ -58,6 +59,7 @@ func newState() state {
 		departures: map[string]network.Departure{}, waves: map[string]network.Wave{}, areas: map[string]network.ServiceArea{},
 		regions: map[string]network.Region{}, listings: map[string]network.Listing{}, discontinued: map[string]bool{},
 		scorecards: map[scorecardKey]network.Scorecard{}, pressure: map[string]network.Pressure{}, policies: map[int]policy.Snapshot{}, inbox: map[string]string{},
+		disruptions: map[string]network.Disruption{},
 	}
 }
 
@@ -78,6 +80,7 @@ func (s *Store) capture() state {
 		waves: cloneMap(s.waves), areas: cloneMap(s.areas), regions: cloneMap(s.regions), listings: cloneMap(s.listings),
 		discontinued: cloneMap(s.discontinued), scorecards: cloneMap(s.scorecards), pressure: cloneMap(s.pressure),
 		policies: cloneMap(s.policies), inbox: cloneMap(s.inbox), outbox: append([]shared.Event(nil), s.outbox...),
+		disruptions: cloneMap(s.disruptions),
 	}
 }
 

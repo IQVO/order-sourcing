@@ -16,6 +16,8 @@ type SourcingPolicy struct {
 	// ConsolidationMaxAssignments is the consolidation cap; 0 and 1 mean off (ADR 0015).
 	ConsolidationMaxAssignments int
 	PublishedAt                 time.Time
+	// AvoidDisrupted ranks undisrupted candidates first (ADR 0027).
+	AvoidDisrupted bool
 }
 
 // SourcingPolicyFrom builds the view of a policy.
@@ -23,6 +25,6 @@ func SourcingPolicyFrom(p *policy.Policy) SourcingPolicy {
 	return SourcingPolicy{
 		Version: p.Version(), CrossRegionSurchargeCents: p.CrossRegionSurchargeCents(),
 		MaxCostDeviationPercent: p.MaxCostDeviationPercent(), ConsolidationMaxAssignments: p.ConsolidationMaxAssignments(),
-		PublishedAt: p.PublishedAt(),
+		PublishedAt: p.PublishedAt(), AvoidDisrupted: p.AvoidDisrupted(),
 	}
 }

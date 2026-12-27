@@ -106,6 +106,7 @@ func putGet(t *testing.T, fx Fixture) {
 		t.Fatal("a put replaces the row")
 	}
 	missesAndSingles(t, rm)
+	disruptionRoundTrip(t, rm)
 }
 
 func missesAndSingles(t *testing.T, rm ports.ReadModels) {
@@ -139,6 +140,25 @@ func missesAndSingles(t *testing.T, rm ports.ReadModels) {
 	}
 	if err := rm.PutPressure(ctx(), network.Pressure{BookID: "b1", NodeID: "n1", PickupDepartureID: "d1"}); err != nil {
 		t.Fatalf("a pressure row is replaceable: %v", err)
+	}
+}
+
+func disruptionRoundTrip(t *testing.T, rm ports.ReadModels) {
+	t.Helper()
+	if _, err := rm.GetDisruption(ctx(), "none"); !errors.Is(err, ports.ErrNotFound) {
+		t.Fatalf("a disruption miss = %v", err)
+	}
+	for _, want := range []network.Disruption{
+		{ID: "dis-1", Revision: 1, NodeIDs: []string{"n1"}, LaneIDs: []string{"l1"}, RegionIDs: []string{"r1"}, StartsAt: hours(1), EndsAt: hours(5)},
+		{ID: "dis-1", Revision: 2, LaneIDs: []string{"l2"}, StartsAt: hours(2), EndsAt: hours(6), Ended: true},
+		{ID: "dis-stub", Revision: 3, Ended: true},
+	} {
+		if err := rm.PutDisruption(ctx(), want); err != nil {
+			t.Fatalf("put disruption: %v", err)
+		}
+		if got, err := rm.GetDisruption(ctx(), want.ID); err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("disruption round trip = %+v %v, want %+v", got, err, want)
+		}
 	}
 }
 
@@ -209,7 +229,12 @@ func seedWorld(t *testing.T, rm ports.ReadModels) {
 	must(rm.PutScorecard(ctx(), network.Scorecard{NodeID: "n1", Window: "30d", Grade: "C", ComputedAt: hours(0)}))
 	must(rm.PutScorecard(ctx(), network.Scorecard{NodeID: "n1", Window: "7d", Grade: "A", ComputedAt: hours(0)}))
 	must(rm.PutPressure(ctx(), network.Pressure{BookID: "b1", NodeID: "n1", PickupDepartureID: "d-future"}))
-
+	dis := func(id string, ends time.Time, ended bool) network.Disruption {
+		return network.Disruption{ID: id, Revision: 1, LaneIDs: []string{"l1"}, StartsAt: hours(0), EndsAt: ends, Ended: ended}
+	}
+	must(rm.PutDisruption(ctx(), dis("dis-live", hours(3), false)))
+	must(rm.PutDisruption(ctx(), dis("dis-over", now, false)))
+	must(rm.PutDisruption(ctx(), dis("dis-ended", hours(3), true)))
 }
 
 func wantWorld(t *testing.T, w sourcing.World) {
@@ -222,6 +247,9 @@ func wantWorld(t *testing.T, w sourcing.World) {
 	}
 	if got := waveIDs(w.Waves); !reflect.DeepEqual(got, []string{"w-edge", "w-ok"}) {
 		t.Fatalf("waves = %v: the station's, induct cutoff not before now, by id", got)
+	}
+	if len(w.Disruptions) != 1 || w.Disruptions[0].ID != "dis-live" {
+		t.Fatalf("disruptions = %+v: not ended and not over", w.Disruptions)
 	}
 	wantWorldRest(t, w)
 }

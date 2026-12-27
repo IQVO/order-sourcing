@@ -86,6 +86,9 @@ The exact `type` strings of the producers' catalogues; the handlers are in
 | `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged` | `retailnetwork.linehaul-transportation.events` | linehaul-transportation |
 | `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled` | `retailnetwork.linehaul-transportation.events` | linehaul-transportation |
 | `com.retailnetwork.partner.node-performance.scorecard.NodeScorecardUpdated` | `retailnetwork.node-performance.events` | node-performance |
+| `com.retailnetwork.logistics.node-topology.disruption.DisruptionDeclared` | `retailnetwork.node-topology.events` | node-topology |
+| `com.retailnetwork.logistics.node-topology.disruption.DisruptionEnded` | `retailnetwork.node-topology.events` | node-topology |
+| `com.retailnetwork.logistics.node-topology.disruption.DisruptionRevised` | `retailnetwork.node-topology.events` | node-topology |
 | `com.retailnetwork.logistics.node-topology.lane.LaneClosed` | `retailnetwork.node-topology.events` | node-topology |
 | `com.retailnetwork.logistics.node-topology.lane.LaneEmissionDeclared` | `retailnetwork.node-topology.events` | node-topology |
 | `com.retailnetwork.logistics.node-topology.lane.LaneOpened` | `retailnetwork.node-topology.events` | node-topology |

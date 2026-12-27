@@ -1214,6 +1214,11 @@ components:
           minimum: 0
           maximum: 10
           description: The most shipment groups of one shopper released as one merged package (ADR 0015). 0 and 1 = off. Absent reads as 0.
+        avoidDisrupted:
+          type: boolean
+          default: false
+          description: 'Rank candidates whose path meets no declared disruption first, after the regional budget and before
+            cost. Nothing is excluded (ADR 0027). Omitted when false.'
         publishedAt:
           type: string
           format: date-time
@@ -1236,3 +1241,8 @@ components:
           minimum: 0
           maximum: 10
           default: 0
+        avoidDisrupted:
+          type: boolean
+          default: false
+          description: 'Rank candidates whose path meets no declared disruption first, after the regional budget and before
+            cost. Nothing is excluded (ADR 0027). Omitted means false.'

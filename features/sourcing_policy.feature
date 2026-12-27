@@ -58,3 +58,31 @@ Feature: The versioned sourcing policy
     Then the command is rejected as invalid
     And the last command published nothing
     And the current sourcing policy is version 0
+
+  Scenario: A declared disruption changes nothing while the lever is off
+    Given the pickup lane of "fc-a" costs 1100 cents
+    And node-topology declares a disruption of node "fc-b"
+    When order "ord-1" is placed with a NEXT_DAY group of 2 units of "cat-1"
+    Then the assignment of "ord-1" group 1 has the candidate node "fc-b"
+
+  Scenario: Avoiding disruptions picks the undisrupted node even when it is dearer
+    Given the pickup lane of "fc-a" costs 1100 cents
+    And node-topology declares a disruption of node "fc-b"
+    And the operator publishes a sourcing policy that avoids disrupted paths
+    When order "ord-1" is placed with a NEXT_DAY group of 2 units of "cat-1"
+    Then the assignment of "ord-1" group 1 has the candidate node "fc-a"
+
+  Scenario: An ended disruption no longer moves the choice
+    Given the pickup lane of "fc-a" costs 1100 cents
+    And node-topology declares a disruption of node "fc-b"
+    And node-topology ends the disruption
+    And the operator publishes a sourcing policy that avoids disrupted paths
+    When order "ord-1" is placed with a NEXT_DAY group of 2 units of "cat-1"
+    Then the assignment of "ord-1" group 1 has the candidate node "fc-b"
+
+  Scenario: A disrupted only candidate is still assigned
+    Given node-topology declares a disruption of node "fc-b"
+    And the node "fc-a" has no stock of "cat-1" any more
+    And the operator publishes a sourcing policy that avoids disrupted paths
+    When order "ord-1" is placed with a NEXT_DAY group of 2 units of "cat-1"
+    Then the assignment of "ord-1" group 1 has the candidate node "fc-b"

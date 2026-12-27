@@ -69,6 +69,8 @@ type ReadModels interface {
 	GetServiceArea(ctx context.Context, postalPrefix string) (network.ServiceArea, error)
 	PutServiceArea(ctx context.Context, s network.ServiceArea) error
 	PutRegion(ctx context.Context, r network.Region) error
+	GetDisruption(ctx context.Context, id string) (network.Disruption, error)
+	PutDisruption(ctx context.Context, d network.Disruption) error
 	GetListing(ctx context.Context, id string) (network.Listing, error)
 	PutListing(ctx context.Context, l network.Listing) error
 	PutDiscontinued(ctx context.Context, catalogItemID string) error

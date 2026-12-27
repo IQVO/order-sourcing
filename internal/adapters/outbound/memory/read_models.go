@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/claudioed/order-sourcing/internal/application/ports"
 	"github.com/claudioed/order-sourcing/internal/application/repository"
@@ -85,6 +86,16 @@ func (r *ReadModels) PutRegion(ctx context.Context, g network.Region) error {
 	return put(r.s, ctx, r.s.regions, g.ID, g)
 }
 
+// GetDisruption implements ports.ReadModels.
+func (r *ReadModels) GetDisruption(ctx context.Context, id string) (network.Disruption, error) {
+	return get(r.s, ctx, r.s.disruptions, id)
+}
+
+// PutDisruption implements ports.ReadModels.
+func (r *ReadModels) PutDisruption(ctx context.Context, d network.Disruption) error {
+	return put(r.s, ctx, r.s.disruptions, d.ID, d)
+}
+
 // GetListing implements ports.ReadModels.
 func (r *ReadModels) GetListing(ctx context.Context, id string) (network.Listing, error) {
 	return get(r.s, ctx, r.s.listings, id)
@@ -162,12 +173,25 @@ func (r *WorldReader) Load(ctx context.Context, q repository.WorldQuery) (sourci
 	for _, p := range r.s.pressure {
 		w.Pressure = append(w.Pressure, p)
 	}
+	w.Disruptions = r.activeDisruptions(q.Now)
 	sortWorld(&w)
 	return w, nil
 }
 
+// activeDisruptions returns the disruptions not ended and not yet over.
+func (r *WorldReader) activeDisruptions(now time.Time) []network.Disruption {
+	var out []network.Disruption
+	for _, d := range r.s.disruptions {
+		if !d.Ended && d.EndsAt.After(now) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // sortWorld orders the slices so a snapshot is deterministic.
 func sortWorld(w *sourcing.World) {
+	slices.SortFunc(w.Disruptions, func(a, b network.Disruption) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortFunc(w.Departures, func(a, b network.Departure) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortFunc(w.Waves, func(a, b network.Wave) int { return strings.Compare(a.ID, b.ID) })
 	slices.SortFunc(w.Listings, func(a, b network.Listing) int { return strings.Compare(a.ID, b.ID) })

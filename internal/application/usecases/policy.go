@@ -42,6 +42,7 @@ func (w writer) currentPolicy(ctx context.Context) (sourcing.Policy, error) {
 	return sourcing.Policy{
 		Version: p.Version(), CrossRegionSurchargeCents: int64(p.CrossRegionSurchargeCents()), MaxCostDeviationPercent: p.MaxCostDeviationPercent(),
 		ConsolidationMaxAssignments: p.ConsolidationMaxAssignments(),
+		AvoidDisrupted:              p.AvoidDisrupted(),
 	}, nil
 }
 

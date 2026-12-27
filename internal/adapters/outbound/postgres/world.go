@@ -45,6 +45,7 @@ func (r *WorldReader) Load(ctx context.Context, q repository.WorldQuery) (sourci
 		func() (err error) { w.Discontinued, err = loadDiscontinued(ctx, db, q.CatalogItemIDs); return },
 		func() (err error) { w.Scorecards, err = loadScorecards(ctx, db); return },
 		func() (err error) { w.Pressure, err = loadPressure(ctx, db); return },
+		func() (err error) { w.Disruptions, err = loadDisruptions(ctx, db, now); return },
 	}
 	for _, load := range loads {
 		if err := load(); err != nil {

@@ -41,6 +41,8 @@ type World struct {
 	Discontinued map[string]bool
 	Scorecards   map[string]network.Scorecard
 	Pressure     []network.Pressure
+	// Disruptions are the ones not ended and not yet over (ADR 0027).
+	Disruptions []network.Disruption
 }
 
 // Request is what the search must satisfy. Policy is the sourcing policy the
@@ -73,6 +75,9 @@ type Option struct {
 	Candidate   assignment.Candidate
 	ReleaseAt   time.Time
 	CrossRegion bool
+	// Disrupted is true when the policy avoids disruptions and the path uses a
+	// disrupted element (ADR 0027); always false otherwise.
+	Disrupted bool
 }
 
 // Search returns the options ordered best first (see Rank).

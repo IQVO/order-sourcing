@@ -110,8 +110,8 @@ func bytesOf(t *testing.T, e map[string]any) []byte {
 func TestEveryConsumedExampleIsRoutedAndApplied(t *testing.T) {
 	f := newFixture()
 	examples := consumedExamples(t)
-	if len(examples) != 38 {
-		t.Fatalf("the contract has %d consumed examples, want 38", len(examples))
+	if len(examples) != 41 {
+		t.Fatalf("the contract has %d consumed examples, want 41", len(examples))
 	}
 	for _, ex := range examples {
 		if _, ok := f.route()[ex.Topic][ex.Event["type"].(string)]; !ok {

@@ -34,20 +34,23 @@ type sourcingPolicyDTO struct {
 	// ConsolidationMaxAssignments caps the assignments of one merged release (ADR 0015).
 	ConsolidationMaxAssignments int        `json:"consolidationMaxAssignments"`
 	PublishedAt                 *time.Time `json:"publishedAt,omitempty"`
+	// AvoidDisrupted is absent when off (ADR 0027).
+	AvoidDisrupted bool `json:"avoidDisrupted,omitempty"`
 }
 
 // putPolicyRequest is the body of PUT /sourcing-policy: the whole document. An
-// omitted lever takes its default, 0 (switched off).
+// omitted lever takes its default, 0 or false (switched off).
 type putPolicyRequest struct {
-	CrossRegionSurchargeCents   int `json:"crossRegionSurchargeCents"`
-	MaxCostDeviationPercent     int `json:"maxCostDeviationPercent"`
-	ConsolidationMaxAssignments int `json:"consolidationMaxAssignments"`
+	CrossRegionSurchargeCents   int  `json:"crossRegionSurchargeCents"`
+	MaxCostDeviationPercent     int  `json:"maxCostDeviationPercent"`
+	ConsolidationMaxAssignments int  `json:"consolidationMaxAssignments"`
+	AvoidDisrupted              bool `json:"avoidDisrupted"`
 }
 
 func toPolicyDTO(v views.SourcingPolicy) sourcingPolicyDTO {
 	return sourcingPolicyDTO{
 		Version: v.Version, CrossRegionSurchargeCents: v.CrossRegionSurchargeCents, MaxCostDeviationPercent: v.MaxCostDeviationPercent,
-		ConsolidationMaxAssignments: v.ConsolidationMaxAssignments, PublishedAt: optTime(v.PublishedAt),
+		ConsolidationMaxAssignments: v.ConsolidationMaxAssignments, PublishedAt: optTime(v.PublishedAt), AvoidDisrupted: v.AvoidDisrupted,
 	}
 }
 
@@ -69,6 +72,7 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request) {
 	v, err := s.PolicyPut.Publish(r.Context(), policy.Input{
 		CrossRegionSurchargeCents: body.CrossRegionSurchargeCents, MaxCostDeviationPercent: body.MaxCostDeviationPercent,
 		ConsolidationMaxAssignments: body.ConsolidationMaxAssignments,
+		AvoidDisrupted:              body.AvoidDisrupted,
 	})
 	if err != nil {
 		writeError(w, r, err)

@@ -13,6 +13,8 @@ type searcher struct {
 	w        World
 	r        Request
 	byOrigin map[string][]network.Departure
+	// byID is set only when the search looks for disruptions.
+	byID map[string]network.Departure
 }
 
 // path is the best way from a pickup to a delivery wave found so far. cost is
@@ -166,6 +168,7 @@ func (s searcher) option(n network.Node, pickup network.Departure, p path) Optio
 		},
 		ReleaseAt:   releaseAt,
 		CrossRegion: cross,
+		Disrupted:   s.byID != nil && s.disrupted(n, pickup, p),
 	}
 }
 
