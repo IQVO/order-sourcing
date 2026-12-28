@@ -30,9 +30,9 @@ NUL: 404 in the path, 400 elsewhere. Errors are RFC 9457 problem+json, `type` = 
 
 ## Events: CloudEvents 1.0 is MANDATORY
 Published type `com.retailnetwork.commerce.order-sourcing.assignment.<Event>`; source `/retailnetwork/order-sourcing`; dataschema `urn:retailnetwork:order-sourcing:<events|analytics>:<Event>:v1`; subject and Kafka key = assignmentId;
-eight events on `retailnetwork.order-sourcing.events`, `FulfillmentQueued` and `FulfillmentDelivered` only on `.analytics`; header `content-type: application/cloudevents+json; charset=UTF-8`.
+ten events on `retailnetwork.order-sourcing.events`; `FulfillmentQueued`, `FulfillmentDelivered`, `FulfillmentSourcingDecided`, `AssignmentsConsolidated`, `AssignmentsDeconsolidated` and `SourcingPolicyPublished` only on `.analytics`; header `content-type: application/cloudevents+json; charset=UTF-8`.
 Use internal/adapters/kafka/cloudevents only. Transactional outbox: aggregate + outbox rows in ONE Postgres transaction, id minted once at append, at-least-once delivery. No `warehouse.*` topic, ever.
-Consumed: 32 types from nine topics, dispatched on the full type, tolerant decoding, inbox (`processed_events`) claimed inside the use case's transaction, DLQ `<topic>.dlq`. Read the producer's apis/asyncapi.yaml before touching a handler; report a mismatch, never adapt silently.
+Consumed: 41 types from nine topics, dispatched on the full type, tolerant decoding, inbox (`processed_events`) claimed inside the use case's transaction, DLQ `<topic>.dlq`. Read the producer's apis/asyncapi.yaml before touching a handler; report a mismatch, never adapt silently.
 A new event: domain struct + apis/asyncapi.yaml + ADR 0004 `type:` line in the SAME commit + encoder payload + golden file (.claude/skills/how-to-add-an-integration-event).
 
 ## Domain
